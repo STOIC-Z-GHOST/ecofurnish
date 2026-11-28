@@ -1,4 +1,4 @@
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import { getSiteSettings } from "@/lib/site-settings";
 import { betterAuth } from "better-auth";
 import { captcha } from "better-auth/plugins";
@@ -13,6 +13,12 @@ import {
   sendExistingAccountSignUpAttemptEmail,
 } from "./email";
 import { attributeReferral } from "./referrals";
+
+// Demo account protection: the shared public demo login can't change its own
+// password/email/profile, delete itself, or trigger reset emails.
+const DEMO_EMAILS = ["demo@ecofurnish.de5.net"];
+const DEMO_SESSION_BLOCKED = ["/change-password", "/change-email", "/update-user", "/delete-user"];
+const DEMO_EMAIL_BLOCKED = ["/request-password-reset", "/forget-password"];
 
 // Set up the database connection pool using your environment variable
 const pool = new Pool({
@@ -36,6 +42,25 @@ const turnstileEnforced =
 export const auth = betterAuth({
   // FIX: Pass the pool directly instead of wrapping it in an object
   database: pool, 
+
+  // Blocks the demo account from touching its own credentials. Runs on the
+  // server, so calling /api/auth/* directly can't get around it.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      let email: string | undefined;
+      if (DEMO_SESSION_BLOCKED.includes(ctx.path)) {
+        email = (await getSessionFromCtx(ctx))?.user.email;
+      } else if (DEMO_EMAIL_BLOCKED.includes(ctx.path)) {
+        const body = ctx.body as { email?: unknown } | undefined;
+        email = typeof body?.email === "string" ? body.email : undefined;
+      } else {
+        return;
+      }
+      if (email && DEMO_EMAILS.includes(email.toLowerCase())) {
+        throw new APIError("FORBIDDEN", { message: "This is disabled on the demo account." });
+      }
+    }),
+  },
   
   // Without this, an error partway through an email-link flow (delete
   // account, email verification, password reset) shows the visitor raw

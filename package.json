@@ -17,6 +17,7 @@
     "db:push": "drizzle-kit push",
     "db:seed": "tsx db/seed.ts",
     "make-admin": "tsx db/make-admin.ts",
+    "make-demo-guest": "tsx db/make-demo-guest.ts",
     "auth:migrate": "npx auth migrate"
   },
   "dependencies": {
