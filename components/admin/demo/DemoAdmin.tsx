@@ -15,7 +15,7 @@ import {
   DEMO_EMAILS,
   DEMO_GUESTS,
   DEMO_TELEGRAM_REQUESTS,
-} from "@/lib/demo-data";
+} from "@/lib/demo-samples";
 import {
   DEFAULT_ABOUT,
   DEFAULT_MARKDOWN_PAGES,
