@@ -1,3 +1,7 @@
+// Server only: this file reaches the database. Importing it from a client
+// component fails the build with a clear message instead of crashing the
+// page in visitors' browsers.
+import "server-only";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";

@@ -1,3 +1,7 @@
+// Server only: this file reaches the database. Importing it from a client
+// component fails the build with a clear message instead of crashing the
+// page in visitors' browsers.
+import "server-only";
 import type { ProductInput } from "@/app/admin/actions";
 import { SETTING_DEFS, TEXT_DEFS, type SiteSettings } from "@/lib/site-settings";
 
