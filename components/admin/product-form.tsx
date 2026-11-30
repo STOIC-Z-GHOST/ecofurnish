@@ -3,7 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Loader2, ImagePlus, X, Star, Plus, Trash2 } from "lucide-react";
+import { Loader2, ImagePlus, X, Star, Plus, Trash2, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -120,9 +120,13 @@ export function ProductForm({
   const extraFileInputRef = useRef<HTMLInputElement>(null);
 
   const [categoryDropdownOpen, setCategoryDropdownOpen] = useState(false);
-  const matchingCategories = existingCategories.filter((c) =>
-    c.toLowerCase().includes(values.category.trim().toLowerCase())
-  );
+  // The list shows EVERY category when the box is opened (by clicking in it or
+  // the arrow), and only narrows down once the person starts typing.
+  const [categoryFiltering, setCategoryFiltering] = useState(false);
+  const categoryChoices = [...new Set([...existingCategories, "Other"])];
+  const matchingCategories = categoryFiltering
+    ? categoryChoices.filter((c) => c.toLowerCase().includes(values.category.trim().toLowerCase()))
+    : categoryChoices;
 
   function update<K extends keyof ProductInput>(key: K, value: ProductInput[K]) {
     setValues((v) => ({ ...v, [key]: value }));
@@ -529,12 +533,32 @@ export function ProductForm({
               value={values.category}
               onChange={(e) => {
                 update("category", e.target.value);
+                setCategoryFiltering(true);
                 setCategoryDropdownOpen(true);
               }}
-              onFocus={() => setCategoryDropdownOpen(true)}
+              onFocus={(e) => {
+                // Select what is there, so typing replaces "Other" instead of adding to it.
+                e.target.select();
+                setCategoryFiltering(false);
+                setCategoryDropdownOpen(true);
+              }}
               onBlur={() => setCategoryDropdownOpen(false)}
-              className={fieldErrorClass("category")}
+              className={`pr-9 ${fieldErrorClass("category")}`}
             />
+            <button
+              type="button"
+              tabIndex={-1}
+              aria-label="Show categories"
+              // Keeps the box focused, so the list doesn't close before the click lands.
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setCategoryFiltering(false);
+                setCategoryDropdownOpen((open) => !open);
+              }}
+              className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-muted-foreground hover:text-foreground"
+            >
+              <ChevronDown className={`size-4 transition-transform ${categoryDropdownOpen ? "rotate-180" : ""}`} />
+            </button>
             {categoryDropdownOpen && matchingCategories.length > 0 && (
               <div className="absolute z-10 mt-1 w-full rounded-lg border border-border bg-popover p-1 shadow-md">
                 {matchingCategories.map((c) => (
@@ -558,7 +582,7 @@ export function ProductForm({
             )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Pick an existing category above, or just type a new one.
+            Open the list with the arrow to pick a category, or just type a new one.
           </p>
         </div>
         <div className="space-y-1.5">
