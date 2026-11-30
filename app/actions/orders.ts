@@ -1,8 +1,9 @@
 "use server";
 
+import { getDemo } from "@/lib/demo/sandbox";
 import { allowRequest, isPlausibleEmail } from "@/lib/rate-limit";
 import { canAccessOrder, grantGuestOrderAccess } from "@/lib/guest-orders";
-import { getSiteSettings } from "@/lib/site-settings";
+import { getRealSiteSettings } from "@/lib/site-settings";
 import { headers } from "next/headers";
 import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
@@ -53,6 +54,14 @@ const MAX_QUANTITY_PER_PRODUCT = 99;
  * so an abandoned checkout never permanently reserves inventory.
  */
 export async function createOrder(input: PlaceOrderInput) {
+  // Demo products are not in the real catalog, so nothing can be bought in
+  // demo mode. Say so plainly instead of failing with a confusing error.
+  if (await getDemo()) {
+    return {
+      success: false as const,
+      error: "Checkout is switched off in demo mode. Turn demo mode off to place a real order.",
+    };
+  }
   if (!Array.isArray(input?.items) || input.items.length === 0) {
     return { success: false as const, error: "Your cart is empty." };
   }
@@ -94,7 +103,7 @@ export async function createOrder(input: PlaceOrderInput) {
   // place orders.
   let guestEmail: string | null = null;
   if (!session?.user) {
-    if (!(await getSiteSettings()).guestCheckout) {
+    if (!(await getRealSiteSettings()).guestCheckout) {
       return { success: false as const, error: "Please sign in to check out." };
     }
     if (!(await allowRequest("guest-order", 5, 15 * 60 * 1000))) {
@@ -309,6 +318,14 @@ export async function createOrder(input: PlaceOrderInput) {
 
 /** Starts a Chapa transaction for an already-created order and returns its hosted checkout URL. */
 export async function createCheckoutSession(orderId: string) {
+  // Demo products are not in the real catalog, so nothing can be bought in
+  // demo mode. Say so plainly instead of failing with a confusing error.
+  if (await getDemo()) {
+    return {
+      success: false as const,
+      error: "Checkout is switched off in demo mode. Turn demo mode off to place a real order.",
+    };
+  }
   // Without this, anyone who knew an order's ID could start a payment for it:
   // that overwrites the order's chapaTxRef (so the real customer's payment
   // would no longer match and wouldn't be confirmed) and returns a Chapa
@@ -488,7 +505,7 @@ export async function confirmPayment(orderId: string, txRef: string) {
   // is asked what they'd like — refund, wait for the restock, or store
   // credit (see holdOrderForChoice) — instead of being sold something that
   // no longer exists.
-  if ((await getSiteSettings()).realStock) {
+  if ((await getRealSiteSettings()).realStock) {
     const taken = await takeStock(items);
     if (!taken.ok) {
       await holdOrderForChoice(order, taken.productName);

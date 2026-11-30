@@ -1,12 +1,12 @@
 import Link from "next/link";
 import { getEnabledSocialProviders } from "@/lib/social-providers";
-import { getSiteSettings } from "@/lib/site-settings";
+import { getRealSiteSettings } from "@/lib/site-settings";
 import { SignUpForm } from "./sign-up-form";
 
 export default async function SignUpPage() {
   // Paused from Admin > Settings: say so plainly instead of showing a form
   // that would only fail.
-  if (!(await getSiteSettings()).signUpsOpen) {
+  if (!(await getRealSiteSettings()).signUpsOpen) {
     return (
       <div className="container mx-auto max-w-md px-4 py-24 text-center">
         <h1 className="text-2xl font-semibold">Sign-ups are paused</h1>

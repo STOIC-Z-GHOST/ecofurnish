@@ -1,3 +1,6 @@
+import DemoModeToggle from "@/components/demo/DemoModeToggle";
+import { demoCatalog, getDemo } from "@/lib/demo/sandbox";
+import { getAdminAccess } from "@/lib/require-admin";
 import { getSiteSettings } from "@/lib/site-settings";
 import { db } from "@/db";
 import { products } from "@/db/schema";
@@ -38,10 +41,16 @@ export const revalidate = 300;
 export default async function Home() {
   // Refill anything that's been sold out long enough BEFORE reading the
   // catalog, so this build of the page already reflects it.
-  await runAutoRestock();
+  // Demo mode (a signed-in guest or admin who switched it on) shows a private
+  // sample catalog instead, and must never trigger real restocking.
+  const demo = await getDemo();
+  if (!demo) await runAutoRestock();
   const settings = await getSiteSettings();
-  const rawCatalog = await db.select().from(products);
-  const catalog = await attachRatings(rawCatalog);
+  const catalog = demo
+    ? demoCatalog(demo.state)
+    : await attachRatings(await db.select().from(products));
+  const access = await getAdminAccess();
+  const canUseDemo = access?.level === "admin" || access?.level === "guest";
   // Products the admin ticked as "Featured" (up to 8); if none are ticked,
   // fall back to the first four so the row is never empty.
   const picked = catalog.filter((p) => p.featured);
@@ -68,6 +77,8 @@ export default async function Home() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: siteNameJsonLd }}
       />
+      {canUseDemo && <DemoModeToggle on={Boolean(demo)} />}
+
       <Hero />
 
       <ContinueBrowsing />

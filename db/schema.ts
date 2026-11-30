@@ -159,6 +159,17 @@ export const siteSettings = pgTable("site_settings", {
   updatedBy: text("updated_by"),
 });
 
+// A private "demo mode" copy of the site for one signed-in guest or admin:
+// sample products, page wording and switch values, stored as JSON and found
+// again through a signed cookie (see lib/demo/sandbox.ts). It holds no real
+// store data and is deleted after a few hours.
+export const demoSandboxes = pgTable("demo_sandboxes", {
+  id: text("id").primaryKey(),
+  state: text("state").notNull(),
+  expiresAt: timestamp("expires_at").notNull(),
+  createdAt: timestamp("created_at").defaultNow().notNull(),
+});
+
 // One row per save of a page, so a bad edit to legal text can be undone.
 export const sitePageRevisions = pgTable(
   "site_page_revisions",

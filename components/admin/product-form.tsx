@@ -22,6 +22,20 @@ import { distinctValues } from "@/lib/variant-utils";
 import { toast } from "sonner";
 import { RESTOCK_AFTER_HOURS, RESTOCK_QUANTITY } from "@/lib/restock-config";
 import { saveSandboxProduct } from "@/lib/sandbox-store";
+import { demoSaveProduct } from "@/app/actions/demo";
+
+// The photos that ship with the site, offered in demo mode (where uploads are off).
+const SAMPLE_PHOTOS = [
+  "chair.jpg",
+  "eco-bar-stool.jpg",
+  "eco-lounge-chair.jpg",
+  "garden-bench.jpg",
+  "modular-shelf.jpg",
+  "plant-stand.jpg",
+  "recycled-coffee-table.jpg",
+  "sofa.jpg",
+  "work-desk.jpg",
+];
 
 // `<input type="datetime-local">` wants "YYYY-MM-DDTHH:mm" in local time,
 // not an ISO string — this bridges what we store (ISO, UTC) to what the
@@ -41,6 +55,8 @@ interface ProductFormProps {
   /** Read-only guest mode: saving only changes THIS browser (see
    * lib/sandbox-store.ts) — no server action is called, no photo is uploaded. */
   sandbox?: boolean;
+  /** Demo mode: saves into the visitor's private demo copy through a server action. */
+  demo?: boolean;
   /** Sandbox only: the id of a product the guest created, when re-editing it. */
   localId?: string;
 }
@@ -68,6 +84,7 @@ export function ProductForm({
   initial,
   existingCategories = [],
   sandbox = false,
+  demo = false,
   localId,
 }: ProductFormProps) {
   const router = useRouter();
@@ -190,8 +207,8 @@ export function ProductForm({
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (sandbox) {
-      toast.info("Photo uploads are turned off in the guest sandbox.");
+    if (sandbox || demo) {
+      toast.info(demo ? "Photo uploads are turned off in demo mode. Pick a sample photo instead." : "Photo uploads are turned off in the guest sandbox.");
       e.target.value = "";
       return;
     }
@@ -243,8 +260,8 @@ export function ProductForm({
   async function handleAddPhotos(e: React.ChangeEvent<HTMLInputElement>) {
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) return;
-    if (sandbox) {
-      toast.info("Photo uploads are turned off in the guest sandbox.");
+    if (sandbox || demo) {
+      toast.info(demo ? "Photo uploads are turned off in demo mode. Pick a sample photo instead." : "Photo uploads are turned off in the guest sandbox.");
       e.target.value = "";
       return;
     }
@@ -347,6 +364,21 @@ export function ProductForm({
       rooms: values.rooms.length > 0 ? values.rooms : ["all"],
     };
 
+    // Demo mode: save into the visitor's own private demo copy.
+    if (demo) {
+      setSubmitting(true);
+      const result = await demoSaveProduct(productId ?? null, payload);
+      if (!result.success) {
+        toast.error(result.error);
+        setSubmitting(false);
+        return;
+      }
+      toast.success(productId ? "Demo product updated" : "Demo product created");
+      router.push("/admin/products");
+      router.refresh();
+      return;
+    }
+
     // Guest sandbox: keep the change in this browser only, never the server.
     if (sandbox) {
       saveSandboxProduct(productId ?? localId ?? `local-${Date.now()}`, payload);
@@ -373,6 +405,12 @@ export function ProductForm({
 
   return (
     <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
+      {demo && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <strong>Demo mode.</strong> This changes your private demo shop only. Pick one of the sample
+          photos below, since uploads are turned off.
+        </p>
+      )}
       {sandbox && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
           <strong>Sandbox.</strong> Saving only changes what <em>you</em> see, in this browser. Photo
@@ -559,6 +597,21 @@ export function ProductForm({
         <p className="text-xs text-muted-foreground">
           The main photo shown in the catalog, on the product card, and in search results.
         </p>
+        {demo && (
+          <select
+            aria-label="Sample photo"
+            value={values.imageUrl}
+            onChange={(e) => update("imageUrl", e.target.value)}
+            className="h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
+          >
+            <option value="">Choose a sample photo…</option>
+            {SAMPLE_PHOTOS.map((photo) => (
+              <option key={photo} value={`/images/products/${photo}`}>
+                {photo.replace(/\.jpg$/, "").replace(/-/g, " ")}
+              </option>
+            ))}
+          </select>
+        )}
         <div className="flex items-start gap-4">
           <div
             className={`relative h-24 w-24 shrink-0 overflow-hidden rounded-lg border border-border/60 bg-muted ${fieldErrorClass("cover")}`}

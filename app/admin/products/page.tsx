@@ -1,3 +1,5 @@
+import { getDemo } from "@/lib/demo/sandbox";
+import { DemoProductsTable } from "@/components/admin/demo/DemoProductsTable";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { db } from "@/db";
@@ -11,6 +13,23 @@ import { SandboxProductsTable } from "@/components/admin/sandbox/SandboxProducts
 
 export default async function AdminProductsPage() {
   const { isGuest } = await requireAdminViewPage("guestProducts");
+
+  // Demo mode (switched on from the home page): the visitor's own private
+  // sample products, for guests and admins alike. No real product is read.
+  const demo = await getDemo();
+  if (demo) {
+    return (
+      <DemoProductsTable
+        rows={demo.state.products.map((p) => ({
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          price: p.price,
+          stock: p.stock,
+        }))}
+      />
+    );
+  }
 
   // A read-only guest gets a list of MADE-UP products (the database is not
   // touched for them) with a browser-only sandbox laid over it: Edit / New /

@@ -1,5 +1,6 @@
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
+import { getDemo } from "@/lib/demo/sandbox";
 import { sitePageRevisions, sitePages } from "@/db/schema";
 import {
   DEFAULT_ABOUT,
@@ -25,6 +26,21 @@ export interface ResolvedPage {
  * read (or the table doesn't exist yet) the visitor simply gets the default.
  */
 export async function getSitePage(slug: SitePageSlug): Promise<ResolvedPage> {
+  const fallback =
+    slug === "about"
+      ? { title: PAGE_LABELS.about, body: JSON.stringify(DEFAULT_ABOUT) }
+      : DEFAULT_MARKDOWN_PAGES[slug];
+
+  // Demo mode: the visitor's own edited wording, or the built-in text. The
+  // real saved pages are never read.
+  const demo = await getDemo();
+  if (demo) {
+    const own = demo.state.pages[slug];
+    return own
+      ? { ...own, updatedAt: null, updatedBy: null, custom: true }
+      : { ...fallback, updatedAt: null, updatedBy: null, custom: false };
+  }
+
   try {
     const [row] = await db.select().from(sitePages).where(eq(sitePages.slug, slug)).limit(1);
     if (row) {
@@ -39,10 +55,6 @@ export async function getSitePage(slug: SitePageSlug): Promise<ResolvedPage> {
   } catch (error) {
     console.error(`Couldn't load page "${slug}", using the built-in text:`, error);
   }
-  const fallback =
-    slug === "about"
-      ? { title: PAGE_LABELS.about, body: JSON.stringify(DEFAULT_ABOUT) }
-      : DEFAULT_MARKDOWN_PAGES[slug];
   return { ...fallback, updatedAt: null, updatedBy: null, custom: false };
 }
 

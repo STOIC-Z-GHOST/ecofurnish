@@ -1,6 +1,6 @@
+import { getDemo } from "@/lib/demo/sandbox";
 import { requireAdminViewPage } from "@/lib/require-admin";
-import { demoSettings } from "@/lib/demo-data";
-import { GUEST_GROUP, SETTING_DEFS, TEXT_DEFS, getSiteSettings } from "@/lib/site-settings";
+import { GUEST_GROUP, SETTING_DEFS, TEXT_DEFS, getSiteSettings, sampleSettings } from "@/lib/site-settings";
 import SettingsForm from "@/components/admin/SettingsForm";
 
 export default async function AdminSettingsPage() {
@@ -8,7 +8,8 @@ export default async function AdminSettingsPage() {
   // Guest admin access. For a guest this is a demo: nothing is ever saved.
   const { isGuest } = await requireAdminViewPage("guestSettings");
   // A guest sees built-in sample values, never the real switches.
-  const current = isGuest ? demoSettings() : await getSiteSettings();
+  const demo = await getDemo();
+  const current = isGuest && !demo ? sampleSettings() : await getSiteSettings();
 
   // The guest switches live on their own page (Settings > Guest settings), so
   // they are left out here. A guest never sees them at all.
@@ -24,7 +25,9 @@ export default async function AdminSettingsPage() {
     <div>
       <h2 className="mb-2 text-lg font-semibold">Settings</h2>
       <p className="mb-6 max-w-2xl text-sm text-muted-foreground">
-        {isGuest
+        {demo
+          ? "Demo mode: these switches change your private demo site. Turn one off and it disappears from your demo; the real site is never affected."
+          : isGuest
           ? "You can try these switches, but nothing you change here is saved. The real site is not affected."
           : "Switch parts of the site on and off. Changes apply to every visitor right after you save."}
       </p>
@@ -33,9 +36,10 @@ export default async function AdminSettingsPage() {
         texts={TEXT_DEFS.map((t) => ({ key: t.key, forSwitch: t.forSwitch, label: t.label, placeholder: t.placeholder, max: t.max }))}
         initial={initial}
         initialTexts={initialTexts}
-        demo={isGuest}
+        demo={isGuest && !demo}
+        sandbox={Boolean(demo)}
         guestLink={
-          isGuest
+          isGuest || demo
             ? undefined
             : { count: guestDefs.filter((d) => current[d.key]).length, total: guestDefs.length }
         }

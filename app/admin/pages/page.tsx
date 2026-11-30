@@ -1,3 +1,4 @@
+import { getDemo } from "@/lib/demo/sandbox";
 import Link from "next/link";
 import { db } from "@/db";
 import { sitePages } from "@/db/schema";
@@ -8,8 +9,9 @@ import { DemoPagesList } from "@/components/admin/demo/DemoAdmin";
 import { PAGE_LABELS, PAGE_SLUGS } from "@/lib/site-page-defaults";
 
 export default async function AdminPagesPage() {
-const { isGuest } = await requireAdminViewPage("guestPages");
-  if (isGuest) return <DemoPagesList />;
+  const { isGuest } = await requireAdminViewPage("guestPages");
+  // Guests, and anyone in demo mode, get the list without any saved pages.
+  if (isGuest || (await getDemo())) return <DemoPagesList />;
 
   const edited = new Map<string, { updatedAt: Date; updatedBy: string | null }>();
   let setupNeeded = false;

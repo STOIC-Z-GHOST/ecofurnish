@@ -1,3 +1,4 @@
+import { getDemo } from "@/lib/demo/sandbox";
 import { eq } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
@@ -15,6 +16,25 @@ interface Props {
 export default async function EditProductPage({ params }: Props) {
   const { isGuest } = await requireAdminViewPage("guestProducts");
   const { id } = await params;
+
+  // Demo mode: edit one of the visitor's private sample products.
+  const demo = await getDemo();
+  if (demo) {
+    const found = demo.state.products.find((p) => p.id === id);
+    if (!found) notFound();
+    const { id: demoId, ...initial } = found;
+    return (
+      <div>
+        <h2 className="mb-6 text-lg font-semibold">Edit {found.name}</h2>
+        <ProductForm
+          demo
+          productId={demoId}
+          existingCategories={[...new Set(demo.state.products.map((p) => p.category))].sort()}
+          initial={{ ...initial, description: initial.description ?? "" }}
+        />
+      </div>
+    );
+  }
 
   // A guest edits a MADE-UP product, found without the database.
   if (isGuest) {

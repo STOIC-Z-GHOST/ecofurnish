@@ -1,4 +1,5 @@
-import { getSiteSettings } from "@/lib/site-settings";
+import { demoCatalog, getDemo } from "@/lib/demo/sandbox";
+import { getRealSiteSettings } from "@/lib/site-settings";
 import { and, eq, ne } from "drizzle-orm";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
@@ -22,7 +23,14 @@ interface ProductPageProps {
   params: Promise<{ id: string }>;
 }
 
+type ProductRow = typeof products.$inferSelect;
+
 async function getProductForPage(id: string) {
+  // Demo mode: the visitor's private sample product, not a database row.
+  const demo = await getDemo();
+  if (demo) {
+    return demoCatalog(demo.state).find((p) => p.id === id) as unknown as ProductRow | undefined;
+  }
   const [product] = await db.select().from(products).where(eq(products.id, id)).limit(1);
   return product;
 }
@@ -61,27 +69,35 @@ export default async function ProductPage({ params }: ProductPageProps) {
   const { id } = await params;
 
   // Refill anything that's been sold out long enough before reading it.
-  await runAutoRestock();
+  const demo = await getDemo();
+  if (!demo) await runAutoRestock();
   const product = await getProductForPage(id);
   if (!product) notFound();
 
-  // Same category, excluding this product itself — one indexed query.
-  const related = await db
-    .select()
-    .from(products)
-    .where(and(eq(products.category, product.category), ne(products.id, product.id)))
-    .limit(4);
+  // Same category, excluding this product itself, one indexed query.
+  const related: ProductRow[] = demo
+    ? (demoCatalog(demo.state)
+        .filter((p) => p.category === product.category && p.id !== product.id)
+        .slice(0, 4) as unknown as ProductRow[])
+    : await db
+        .select()
+        .from(products)
+        .where(and(eq(products.category, product.category), ne(products.id, product.id)))
+        .limit(4);
 
+  // Demo products have no reviews, variants or ratings.
+  const noRatings = <T extends object>(rows: T[]) =>
+    rows.map((r) => ({ ...r, avgRating: null as number | null, reviewCount: 0 }));
   const [[productWithRating], relatedWithRatings, productReviews, session, variants] = await Promise.all([
-    attachRatings([product]),
-    attachRatings(related),
-    getReviewsForProduct(id),
+    demo ? noRatings([product]) : attachRatings([product]),
+    demo ? noRatings(related) : attachRatings(related),
+    demo ? Promise.resolve([] as Awaited<ReturnType<typeof getReviewsForProduct>>) : getReviewsForProduct(id),
     auth.api.getSession({ headers: await headers() }),
-    product.hasVariants ? getVariantsForProduct(id) : Promise.resolve([]),
+    product.hasVariants && !demo ? getVariantsForProduct(id) : Promise.resolve([]),
   ]);
 
   const userId = session?.user?.id;
-  const [canReview, myExistingReview] = userId
+  const [canReview, myExistingReview] = userId && !demo
     ? await Promise.all([canReviewProduct(userId, id), getMyReviewForProduct(userId, id)])
     : [false, null];
 
@@ -117,7 +133,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       <ProductReviews
         productId={id}
         reviews={productReviews}
-        canReview={canReview && (await getSiteSettings()).reviewsOpen}
+        canReview={canReview && (await getRealSiteSettings()).reviewsOpen}
         myExistingReview={
           myExistingReview ? { rating: myExistingReview.rating, comment: myExistingReview.comment } : null
         }

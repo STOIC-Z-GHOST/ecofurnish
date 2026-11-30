@@ -3,7 +3,6 @@
 // page in visitors' browsers.
 import "server-only";
 import type { ProductInput } from "@/app/admin/actions";
-import { SETTING_DEFS, TEXT_DEFS, type SiteSettings } from "@/lib/site-settings";
 
 /**
  * Made-up data for the read-only GUEST view of the admin area.
@@ -91,14 +90,4 @@ export function demoDashboard() {
     revenue,
     lowStock: DEMO_PRODUCTS.filter((p) => p.stock <= 3).map((p) => ({ id: p.id, name: p.name, stock: p.stock })),
   };
-}
-
-/** The Settings screen for a guest: built-in defaults, never the real values. */
-export function demoSettings(): SiteSettings {
-  const out = {} as SiteSettings;
-  for (const d of SETTING_DEFS) out[d.key] = d.default;
-  for (const t of TEXT_DEFS) out[t.key] = "";
-  out.announcementText = "Free delivery in Addis Ababa this week (sample text)";
-  out.maintenanceMessage = "We are updating the shop and will be back soon. (sample text)";
-  return out;
 }

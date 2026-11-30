@@ -1,5 +1,5 @@
 import { requireAdminShell, type GuestFeature } from "@/lib/require-admin";
-import { getSiteSettings } from "@/lib/site-settings";
+import { getRealSiteSettings } from "@/lib/site-settings";
 import { SandboxBanner } from "@/components/admin/sandbox/SandboxBanner";
 import { APP_VERSION } from "@/lib/version";
 import { AutoRefresh } from "@/components/AutoRefresh";
@@ -49,7 +49,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   // decides for itself who may see it (guests only reach the read-only
   // ones, managers only the Guests page).
   const { level, isGuest, guestExpiresAt, delegate } = await requireAdminShell();
-  const settings = await getSiteSettings();
+  // Which pages a guest may open is the owner's real choice, whatever demo mode shows.
+  const settings = await getRealSiteSettings();
   const guestLinks: GlowNavLink[] = GUEST_LINKS.filter((l) => settings[l.feature]).map(
     ({ feature, ...link }) => {
       void feature;

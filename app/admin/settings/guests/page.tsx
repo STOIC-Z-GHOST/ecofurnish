@@ -1,13 +1,13 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { requireAdminPage } from "@/lib/require-admin";
-import { GUEST_GROUP, SETTING_DEFS, getSiteSettings } from "@/lib/site-settings";
+import { GUEST_GROUP, SETTING_DEFS, getRealSiteSettings } from "@/lib/site-settings";
 import SettingsForm from "@/components/admin/SettingsForm";
 
 export default async function GuestSettingsPage() {
   // Real admins only: a guest must never see (or change) what guests may open.
   await requireAdminPage();
-  const current = await getSiteSettings();
+  const current = await getRealSiteSettings();
 
   const defs = SETTING_DEFS.filter((d) => d.group === GUEST_GROUP);
   const initial: Record<string, boolean> = {};

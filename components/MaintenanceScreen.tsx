@@ -1,6 +1,6 @@
 // Shown to visitors instead of the whole site while maintenance mode is on
 // (Admin > Settings). Deliberately plain: no database, no navbar.
-export default function MaintenanceScreen({ message }: { message: string }) {
+export default function MaintenanceScreen({ message, demo = false }: { message: string; demo?: boolean }) {
   return (
     <main className="flex min-h-screen flex-col items-center justify-center px-6 text-center">
       <meta name="robots" content="noindex" />
@@ -21,6 +21,15 @@ export default function MaintenanceScreen({ message }: { message: string }) {
       <p className="mt-3 max-w-md text-muted-foreground">
         {message.trim() || "EcoFurnish is getting some care. Please check back shortly."}
       </p>
+      {demo && (
+        <p className="mt-6 max-w-md text-sm text-muted-foreground">
+          You are in demo mode, so this is your own sample site. Open{" "}
+          <a href="/admin/settings" className="font-medium text-primary underline underline-offset-4">
+            Settings
+          </a>{" "}
+          to switch maintenance mode off.
+        </p>
+      )}
     </main>
   );
 }

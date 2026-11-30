@@ -1,3 +1,4 @@
+import { getDemo } from "@/lib/demo/sandbox";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
@@ -17,6 +18,15 @@ export default async function EditPagePage({ params }: { params: Promise<{ slug:
   const { isGuest } = await requireAdminViewPage("guestPages");
   const { slug } = await params;
   if (!isSitePageSlug(slug)) notFound();
+  // Demo mode: edit the wording on the visitor's own private demo site. This
+  // comes before the real editor, so even an admin in demo mode can't touch
+  // the real page by accident.
+  const demo = await getDemo();
+  if (demo) {
+    const own = await getSitePage(slug);
+    return <DemoPageEditor slug={slug} persist initialTitle={own.title} initialBody={own.body} />;
+  }
+
   // A guest gets the built-in text in an editor that can't save anything.
   if (isGuest) return <DemoPageEditor slug={slug} />;
 

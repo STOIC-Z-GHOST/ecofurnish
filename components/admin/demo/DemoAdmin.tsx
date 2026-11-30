@@ -1,8 +1,10 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { toast } from "sonner";
+import { demoSavePage } from "@/app/actions/demo";
 import { ArrowLeft } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -270,26 +272,79 @@ export function DemoPagesList() {
   );
 }
 
-export function DemoPageEditor({ slug }: { slug: string }) {
+export function DemoPageEditor({
+  slug,
+  persist = false,
+  initialTitle,
+  initialBody,
+}: {
+  slug: string;
+  /** Demo mode: Save really changes the visitor's private demo site. */
+  persist?: boolean;
+  initialTitle?: string;
+  initialBody?: string;
+}) {
+  const router = useRouter();
+  const [saving, startSaving] = useTransition();
   const valid = isSitePageSlug(slug);
-  const initial: Record<string, string> = {};
+
+  const builtIn: Record<string, string> = {};
+  const current: Record<string, string> = {};
   if (valid) {
     if (slug === "about") {
-      for (const [k, v] of Object.entries(DEFAULT_ABOUT)) if (typeof v === "string") initial[k] = v;
+      for (const [k, v] of Object.entries(DEFAULT_ABOUT)) if (typeof v === "string") builtIn[k] = v;
+      Object.assign(current, builtIn);
+      if (persist && initialBody) {
+        try {
+          const saved: unknown = JSON.parse(initialBody);
+          if (saved && typeof saved === "object") {
+            for (const [k, v] of Object.entries(saved as Record<string, unknown>)) {
+              if (typeof v === "string") current[k] = v;
+            }
+          }
+        } catch {
+          // keep the built-in text
+        }
+      }
     } else {
-      initial.title = DEFAULT_MARKDOWN_PAGES[slug].title;
-      initial.body = DEFAULT_MARKDOWN_PAGES[slug].body;
+      builtIn.title = DEFAULT_MARKDOWN_PAGES[slug].title;
+      builtIn.body = DEFAULT_MARKDOWN_PAGES[slug].body;
+      current.title = persist && initialTitle ? initialTitle : builtIn.title;
+      current.body = persist && initialBody ? initialBody : builtIn.body;
     }
   }
-  const [values, setValues] = useState(initial);
+  const [values, setValues] = useState(current);
   if (!valid) return null;
+
+  function save() {
+    if (!persist) {
+      demoNote("saved on this screen only. The real page is unchanged.");
+      return;
+    }
+    startSaving(async () => {
+      const page =
+        slug === "about"
+          ? { title: PAGE_LABELS.about, body: JSON.stringify({ ...DEFAULT_ABOUT, ...values }) }
+          : { title: values.title, body: values.body };
+      const result = await demoSavePage(slug, page);
+      if (!result.success) toast.error(result.error);
+      else toast.success("Saved in your demo. Open the page to see it.");
+      router.refresh();
+    });
+  }
 
   return (
     <div>
       <Link href="/admin/pages" className="mb-4 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground">
         <ArrowLeft className="h-4 w-4" /> All pages
       </Link>
-      <Heading note="You can change the text, but Save only pretends. The real page is never changed.">
+      <Heading
+        note={
+          persist
+            ? "Demo mode: Save changes the page on your private demo site only. The real page is never touched."
+            : "You can change the text, but Save only pretends. The real page is never changed."
+        }
+      >
         Edit: {PAGE_LABELS[slug]}
       </Heading>
       <div className="max-w-2xl space-y-4">
@@ -304,8 +359,8 @@ export function DemoPageEditor({ slug }: { slug: string }) {
           </div>
         ))}
         <div className="flex gap-2">
-          <Button onClick={() => demoNote("saved on this screen only. The real page is unchanged.")}>Save</Button>
-          <Button variant="outline" onClick={() => setValues(initial)}>Use the built-in text</Button>
+          <Button onClick={save} disabled={saving}>{saving ? "Saving…" : "Save"}</Button>
+          <Button variant="outline" onClick={() => setValues(builtIn)}>Use the built-in text</Button>
         </div>
       </div>
     </div>

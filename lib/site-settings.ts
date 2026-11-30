@@ -5,6 +5,7 @@ import "server-only";
 import { cache } from "react";
 import { db } from "@/db";
 import { siteSettings } from "@/db/schema";
+import { getDemo } from "@/lib/demo/sandbox";
 
 /**
  * Every on/off switch in Admin > Settings, in one list. To add a switch:
@@ -236,7 +237,7 @@ function defaults(): SiteSettings {
  * yet (batch-f-run-in-neon-first.sql not run) or the database hiccups, the
  * built-in defaults are used, so a missing table can never take the site down.
  */
-export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
+async function loadRealSettings(): Promise<SiteSettings> {
   const result = defaults();
   try {
     const rows = await db.select().from(siteSettings);
@@ -253,4 +254,40 @@ export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
     console.error("Couldn't read the site settings, using defaults:", error);
   }
   return result;
+}
+
+/**
+ * The REAL switches, ignoring demo mode. Used for the things that must not
+ * depend on what a visitor does in their private demo, such as which admin
+ * pages a guest is allowed to open.
+ */
+export const getRealSiteSettings = cache(loadRealSettings);
+
+/**
+ * The switches this visitor should see. Normally the real ones; in demo mode
+ * (see lib/demo/sandbox.ts) their own private values instead.
+ */
+export const getSiteSettings = cache(async (): Promise<SiteSettings> => {
+  const demo = await getDemo();
+  if (demo) {
+    const result = defaults();
+    for (const def of SETTING_DEFS) {
+      const v = demo.state.settings[def.key];
+      if (typeof v === "boolean") result[def.key] = v;
+    }
+    for (const t of TEXT_DEFS) {
+      const v = demo.state.settings[t.key];
+      if (typeof v === "string") result[t.key] = v;
+    }
+    return result;
+  }
+  return getRealSiteSettings();
 });
+
+/** The Settings screen for a guest outside demo mode: sample values, never the real ones. */
+export function sampleSettings(): SiteSettings {
+  const out = defaults();
+  out.announcementText = "Free delivery in Addis Ababa this week (sample text)";
+  out.maintenanceMessage = "We are updating the shop and will be back soon. (sample text)";
+  return out;
+}

@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { saveSiteSettings } from "@/app/admin/settings/actions";
+import { demoSaveSettings } from "@/app/actions/demo";
 
 interface Def {
   key: string;
@@ -29,6 +30,7 @@ export default function SettingsForm({
   initial,
   initialTexts,
   demo = false,
+  sandbox = false,
   guestLink,
 }: {
   defs: Def[];
@@ -37,6 +39,8 @@ export default function SettingsForm({
   initialTexts: Record<string, string>;
   /** A guest's view: Save only pretends, nothing is sent to the server. */
   demo?: boolean;
+  /** Demo mode: Save changes the visitor's private demo site (a server action on their own copy). */
+  sandbox?: boolean;
   /** Shows a card that opens the Guest settings page, e.g. { count: 3, total: 10 }. */
   guestLink?: { count: number; total: number };
 }) {
@@ -57,7 +61,9 @@ export default function SettingsForm({
       return;
     }
     startTransition(async () => {
-      const result = await saveSiteSettings(values, textValues);
+      const result = sandbox
+        ? await demoSaveSettings(values, textValues)
+        : await saveSiteSettings(values, textValues);
       if (result.success) {
         setSaved({ values, texts: textValues });
         toast.success("Settings saved");

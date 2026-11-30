@@ -1,5 +1,5 @@
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
-import { getSiteSettings } from "@/lib/site-settings";
+import { getRealSiteSettings } from "@/lib/site-settings";
 import { betterAuth } from "better-auth";
 import { captcha } from "better-auth/plugins";
 import { turnstileSecretKey } from "@/lib/turnstile-keys";
@@ -243,7 +243,7 @@ export const auth = betterAuth({
         // account (email or social) while sign-ups are paused. People who
         // already have an account are unaffected: this only runs on creation.
         before: async () => {
-          if (!(await getSiteSettings()).signUpsOpen) {
+          if (!(await getRealSiteSettings()).signUpsOpen) {
             throw new APIError("FORBIDDEN", {
               message: "New accounts are paused right now. Please check back soon.",
             });

@@ -9,7 +9,7 @@ import { and, eq, gt, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { adminDelegates, adminGuests } from "@/db/schema";
 import { auth } from "@/lib/auth";
-import { getSiteSettings } from "@/lib/site-settings";
+import { getRealSiteSettings } from "@/lib/site-settings";
 
 /** The Settings switches that decide what a read-only guest may open. */
 export type GuestFeature =
@@ -183,7 +183,7 @@ export async function requireAdminViewPage(feature?: GuestFeature) {
   // The owner chooses which admin pages guests may open (Admin > Settings >
   // Guest admin access). A page that is switched off is "not found" for
   // guests. Real admins are never affected.
-  if (access.level === "guest" && feature && !(await getSiteSettings())[feature]) notFound();
+  if (access.level === "guest" && feature && !(await getRealSiteSettings())[feature]) notFound();
   return {
     session: access.session,
     isGuest: access.level === "guest",

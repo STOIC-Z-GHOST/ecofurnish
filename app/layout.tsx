@@ -16,6 +16,8 @@ import { siteConfig } from '@/config/site'
 import ServiceWorkerRegister from '@/components/pwa/ServiceWorkerRegister'
 import InstallAppBanner from '@/components/pwa/InstallAppBanner'
 import MobileBottomNav from '@/components/layout/navbar/MobileBottomNav'
+import DemoBanner from '@/components/demo/DemoBanner'
+import { getDemo } from '@/lib/demo/sandbox'
 import AnnouncementBar from '@/components/AnnouncementBar'
 import MaintenanceScreen from '@/components/MaintenanceScreen'
 import { auth } from '@/lib/auth'
@@ -119,11 +121,16 @@ export default async function RootLayout({
   // already-loaded products (Array.from(new Set(products.map(p =>
   // p.category)))), just computed here in SQL instead since the layout
   // doesn't have the full product list loaded.
-  const categoryRows = await db
-    .selectDistinct({ category: products.category })
-    .from(products)
-    .orderBy(sql`${products.category} asc`)
-  const categories = categoryRows.map((r) => r.category)
+  const demo = await getDemo()
+  // Demo mode: the room list comes from the visitor's private sample products.
+  const categories = demo
+    ? [...new Set(demo.state.products.map((p) => p.category))].sort()
+    : (
+        await db
+          .selectDistinct({ category: products.category })
+          .from(products)
+          .orderBy(sql`${products.category} asc`)
+      ).map((r) => r.category)
   const settings = await getSiteSettings()
 
   // Maintenance mode: visitors get a "back soon" page. Left alone on purpose:
@@ -145,7 +152,7 @@ export default async function RootLayout({
       <body className="flex min-h-screen flex-col font-sans antialiased">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           {showMaintenance ? (
-            <MaintenanceScreen message={settings.maintenanceMessage} />
+            <MaintenanceScreen message={settings.maintenanceMessage} demo={Boolean(demo)} />
           ) : (
           <CurrencyProvider>
             <CartProvider>
@@ -157,6 +164,7 @@ export default async function RootLayout({
                   {settings.announcement && settings.announcementText.trim() && (
                     <AnnouncementBar text={settings.announcementText} />
                   )}
+                  {demo && <DemoBanner />}
                   {adminSeesMaintenance && (
                     <div className="bg-destructive px-4 py-1.5 text-center text-sm font-medium text-white">
                       Maintenance mode is ON: visitors see a &quot;back soon&quot; page. You can see the site because you are signed in as admin.
