@@ -79,6 +79,20 @@ const emptyProduct: ProductInput = {
   variants: [],
 };
 
+// Number fields start at 0 / 0.00. Without these helpers, typing "1234" into a
+// box that already says "0.00" gives "0.001234", and into "0" gives "01234".
+// Clicking into a box now selects what is there, so typing replaces it, and a
+// run of leading zeros ("00450", "0450") is trimmed as you type.
+const selectAll = (e: React.FocusEvent<HTMLInputElement>) => e.target.select();
+const trimZeros = (v: string) => v.replace(/^0+(?=\d)/, "");
+// Whole-number boxes: shows the cleaned number back to the user and returns it.
+function cleanWhole(input: HTMLInputElement, max = Number.MAX_SAFE_INTEGER) {
+  if (input.value === "") return 0;
+  const n = Math.min(Math.max(Math.floor(Number(input.value)), 0), max);
+  input.value = String(n);
+  return n;
+}
+
 export function ProductForm({
   productId,
   initial,
@@ -452,7 +466,8 @@ export function ProductForm({
             required
             inputMode="decimal"
             value={values.price}
-            onChange={(e) => update("price", e.target.value)}
+            onFocus={selectAll}
+            onChange={(e) => update("price", trimZeros(e.target.value))}
             className={fieldErrorClass("price")}
           />
         </div>
@@ -472,7 +487,8 @@ export function ProductForm({
               min={0}
               required
               value={values.stock}
-              onChange={(e) => update("stock", Number(e.target.value))}
+              onFocus={selectAll}
+              onChange={(e) => update("stock", cleanWhole(e.target))}
               className={fieldErrorClass("stock")}
             />
           )}
@@ -551,7 +567,8 @@ export function ProductForm({
             id="plasticWeightKg"
             inputMode="decimal"
             value={values.plasticWeightKg}
-            onChange={(e) => update("plasticWeightKg", e.target.value)}
+            onFocus={selectAll}
+            onChange={(e) => update("plasticWeightKg", trimZeros(e.target.value))}
           />
         </div>
       </div>
@@ -777,7 +794,8 @@ export function ProductForm({
                 <Input
                   inputMode="decimal"
                   value={v.priceDelta}
-                  onChange={(e) => updateVariant(index, { priceDelta: e.target.value })}
+                  onFocus={selectAll}
+                  onChange={(e) => updateVariant(index, { priceDelta: trimZeros(e.target.value) })}
                 />
               </div>
               <div className="space-y-1">
@@ -786,7 +804,8 @@ export function ProductForm({
                   type="number"
                   min={0}
                   value={Number.isFinite(v.stock) ? v.stock : 0}
-                  onChange={(e) => updateVariant(index, { stock: Math.max(0, Math.floor(Number(e.target.value) || 0)) })}
+                  onFocus={selectAll}
+                  onChange={(e) => updateVariant(index, { stock: cleanWhole(e.target) })}
                 />
               </div>
             </div>
@@ -851,7 +870,8 @@ export function ProductForm({
               min={0}
               max={99}
               value={values.discountPercent}
-              onChange={(e) => update("discountPercent", Number(e.target.value))}
+              onFocus={selectAll}
+              onChange={(e) => update("discountPercent", cleanWhole(e.target, 99))}
             />
           </div>
           <div className="space-y-1.5">
