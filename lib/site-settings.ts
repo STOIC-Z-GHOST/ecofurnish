@@ -70,6 +70,14 @@ export const SETTING_DEFS = [
     default: true,
   },
   {
+    key: "deliveryInfo",
+    group: "Pages and links",
+    label: "Delivery information",
+    description:
+      "A Delivery section on the About page, with the wording you write below. The support chatbot uses the same wording when asked about delivery. Nothing is shown until you turn this on and fill it in.",
+    default: false,
+  },
+  {
     key: "guestDashboard",
     group: "Guest settings",
     label: "Dashboard",
@@ -211,6 +219,13 @@ export const TEXT_DEFS = [
     label: "Announcement wording",
     placeholder: "Free delivery in Addis Ababa this week",
     max: 160,
+  },
+  {
+    key: "deliveryText",
+    forSwitch: "deliveryInfo",
+    label: "Delivery wording",
+    placeholder: "Orders are packed within 1-2 business days. Delivery takes ... in Addis Ababa and ... elsewhere in Ethiopia.",
+    max: 500,
   },
   {
     key: "maintenanceMessage",

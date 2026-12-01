@@ -3,6 +3,7 @@ import { Leaf, Recycle, Users } from "lucide-react";
 import { siteConfig } from "@/config/site";
 import { APP_VERSION } from "@/lib/version";
 import { getSitePage, parseAboutContent } from "@/lib/site-pages";
+import { getSiteSettings } from "@/lib/site-settings";
 
 // The wording is editable in Admin -> Pages; this re-checks it every few
 // minutes, and saving the page refreshes it immediately.
@@ -13,6 +14,8 @@ const CARD_ICONS = [Recycle, Leaf, Users];
 export default async function AboutPage() {
   const page = await getSitePage("about");
   const about = parseAboutContent(page.body);
+  const settings = await getSiteSettings();
+  const delivery = settings.deliveryInfo ? settings.deliveryText.trim() : "";
 
   return (
     <div>
@@ -52,6 +55,17 @@ export default async function AboutPage() {
           })}
         </div>
       </section>
+
+      {/* Only when the owner has turned it on and written something (Admin >
+          Settings > Delivery information). Otherwise the page is unchanged. */}
+      {delivery && (
+        <section className="border-t border-border/60">
+          <div className="container mx-auto max-w-2xl px-4 py-16">
+            <h2 className="text-2xl font-bold tracking-tight">Delivery</h2>
+            <p className="mt-3 text-muted-foreground">{delivery}</p>
+          </div>
+        </section>
+      )}
 
       <section className="border-t border-border/60 bg-muted/30">
         <div className="container mx-auto max-w-2xl px-4 py-16 text-center">

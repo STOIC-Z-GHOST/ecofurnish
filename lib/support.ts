@@ -1,4 +1,4 @@
-import { DELIVERY_SUMMARY } from "@/config/delivery";
+import { getRealSiteSettings } from "@/lib/site-settings";
 import { db } from "@/db";
 import { products } from "@/db/schema";
 import { count } from "drizzle-orm";
@@ -22,6 +22,11 @@ export interface SupportFacts {
 }
 
 export async function getSupportFacts(): Promise<SupportFacts> {
+  const settings = await getRealSiteSettings();
+  const delivery =
+    settings.deliveryInfo && settings.deliveryText.trim()
+      ? settings.deliveryText.trim()
+      : "Delivery times have not been published yet. Please ask through the Contact page.";
   const [{ value: productCount }] = await db.select({ value: count() }).from(products);
 
   return {
@@ -29,9 +34,10 @@ export async function getSupportFacts(): Promise<SupportFacts> {
     tagline: siteConfig.tagline,
     productCount,
 
-    // Read from config/delivery.ts, the same place the product page gets
-    // its delivery line from, so the bot and the website always agree.
-    deliveryEstimate: DELIVERY_SUMMARY,
+    // The owner's own wording (Admin > Settings > Delivery information), the
+    // same text the About page shows. Until it is filled in the bot says that
+    // honestly instead of guessing.
+    deliveryEstimate: delivery,
 
     paymentSteps:
       "Add items to your cart, go to checkout, sign in (or create a free account), enter your shipping details, then pay securely through Chapa, cards, Telebirr, CBE Birr, or bank transfer are all supported. We never see or store your card details.",
