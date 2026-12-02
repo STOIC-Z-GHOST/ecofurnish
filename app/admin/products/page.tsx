@@ -1,12 +1,11 @@
 import { getDemo } from "@/lib/demo/sandbox";
+import ProductsQuickTable from "@/components/admin/ProductsQuickTable";
 import { DemoProductsTable } from "@/components/admin/demo/DemoProductsTable";
 import Link from "next/link";
-import { Plus } from "lucide-react";
+import { Plus, Upload } from "lucide-react";
 import { db } from "@/db";
 import { products } from "@/db/schema";
 import { Button } from "@/components/ui/button";
-import { formatPrice } from "@/lib/currency";
-import { DeleteProductButton } from "@/components/admin/delete-product-button";
 import { requireAdminViewPage } from "@/lib/require-admin";
 import { DEMO_PRODUCTS } from "@/lib/demo-data";
 import { SandboxProductsTable } from "@/components/admin/sandbox/SandboxProductsTable";
@@ -52,52 +51,31 @@ export default async function AdminProductsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Products ({allProducts.length})</h2>
-        <Button render={<Link href="/admin/products/new" />} nativeButton={false}>
-          <Plus className="h-4 w-4" />
-          New product
-        </Button>
+        <div className="flex gap-2">
+          <Button variant="outline" render={<Link href="/admin/products/import" />} nativeButton={false}>
+            <Upload className="h-4 w-4" />
+            Import CSV
+          </Button>
+          <Button render={<Link href="/admin/products/new" />} nativeButton={false}>
+            <Plus className="h-4 w-4" />
+            New product
+          </Button>
+        </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border/60">
-        <table className="w-full text-sm">
-          <thead className="bg-muted/40 text-left text-muted-foreground">
-            <tr>
-              <th className="p-3">Name</th>
-              <th className="p-3">Category</th>
-              <th className="p-3">Price</th>
-              <th className="p-3">Stock</th>
-              <th className="p-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {allProducts.map((p) => (
-              <tr key={p.id} className="border-t border-border/60">
-                <td className="p-3 font-medium">{p.name}</td>
-                <td className="p-3 text-muted-foreground">{p.category}</td>
-                <td className="p-3">{formatPrice(p.price, "ETB")}</td>
-                <td className="p-3">
-                  <span className={p.stock <= 3 ? "text-destructive" : ""}>{p.stock}</span>
-                </td>
-                <td className="p-3 text-right">
-                  <div className="flex justify-end gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      render={<Link href={`/admin/products/${p.id}/edit`} />}
-                      nativeButton={false}
-                    >
-                      Edit
-                    </Button>
-                    <DeleteProductButton productId={p.id} productName={p.name} />
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      <ProductsQuickTable
+        rows={allProducts.map((p) => ({
+          id: p.id,
+          name: p.name,
+          category: p.category,
+          price: p.price,
+          stock: p.stock,
+          hasVariants: p.hasVariants,
+          featured: p.featured,
+        }))}
+      />
     </div>
   );
 }
