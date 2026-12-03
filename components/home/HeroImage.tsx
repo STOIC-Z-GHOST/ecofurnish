@@ -3,12 +3,14 @@ import Image from "next/image";
 // Text sits on the left, so the dark gradient is strongest there. On a
 // phone the whole picture gets an even darker wash so the words stay
 // readable whichever part of the photo is showing.
-export default function HeroImage() {
+// The photo is either bundled with the site (/images/...) or uploaded to the
+// shop's Vercel Blob storage from Admin, Homepage. Both go through next/image.
+export default function HeroImage({ src, alt }: { src: string; alt: string }) {
   return (
     <>
       <Image
-        src="/images/hero-living-room.jpg"
-        alt="A warm, modern living room with cream sofas and a round coffee table"
+        src={src}
+        alt={alt}
         fill
         priority
         sizes="100vw"

@@ -269,7 +269,10 @@ export async function quickUpdateProduct(id: string, edit: QuickEdit) {
   }
   if (edit.featured !== undefined) set.featured = edit.featured;
 
-  await db.update(products).set(set).where(eq(products.id, id));
+  // .returning() so a product that was deleted in another tab is reported,
+  // instead of showing a green tick for a save that changed nothing.
+  const changed = await db.update(products).set(set).where(eq(products.id, id)).returning({ id: products.id });
+  if (changed.length === 0) return { success: false as const, error: "Product not found. It may have been deleted." };
   revalidatePath("/", "layout");
   return { success: true as const };
 }

@@ -43,6 +43,12 @@ function QuickNumber({
   async function commit() {
     const next = text.trim();
     if (next === saved) return;
+    // An emptied box would otherwise save as 0 (stock) or fail (price).
+    // Put the old value back instead.
+    if (next === "") {
+      setText(saved);
+      return;
+    }
     setState("saving");
     const result = await quickUpdateProduct(rowId, field === "price" ? { price: next } : { stock: Number(next) });
     if (!result.success) {
