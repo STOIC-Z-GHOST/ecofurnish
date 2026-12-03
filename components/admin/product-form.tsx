@@ -391,7 +391,7 @@ export function ProductForm({
         setSubmitting(false);
         return;
       }
-      toast.success(productId ? "Demo product updated" : "Demo product created");
+      toast.success(productId ? "Sample product updated" : "Sample product created");
       router.push("/admin/products");
       router.refresh();
       return;

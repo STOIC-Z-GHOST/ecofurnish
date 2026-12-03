@@ -33,7 +33,7 @@ export interface HomeContent {
   testimonials: HomeTestimonial[];
   /** True once the owner has saved their own list (even an empty one). */
   testimonialsEdited: boolean;
-  /** Show the small "Demo data" tag next to the heading. On until the owner turns it off. */
+  /** Show the small "Sample data" tag next to the heading. On until the owner turns it off. */
   testimonialsDemoTag: boolean;
 }
 

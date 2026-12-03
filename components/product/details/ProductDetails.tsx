@@ -6,6 +6,7 @@ import { distinctValues, type ProductVariant } from "@/lib/variant-utils";
 import { useEffectiveStocks } from "@/lib/use-effective-stock";
 import ProductGallery from "./ProductGallery";
 import ProductSummary from "./ProductSummary";
+import { ImpactNote } from "@/components/ImpactNote";
 import type { VariantSelection } from "./VariantPicker";
 
 interface ProductDetailsProps {
@@ -57,7 +58,10 @@ export default function ProductDetails({ product, variants }: ProductDetailsProp
 
   return (
     <div className="grid gap-8 lg:grid-cols-2 lg:gap-16">
-      <ProductGallery product={product} focusImage={focusImage} />
+      <div>
+        <ProductGallery product={product} focusImage={focusImage} />
+        <ImpactNote where="product" className="mt-3" />
+      </div>
       <ProductSummary
         product={product}
         variants={variants}

@@ -173,7 +173,7 @@ export async function saveTestimonials(items: HomeTestimonial[], demoTag: boolea
   return { success: true };
 }
 
-/** Back to the built-in reviews and the "Demo data" tag. */
+/** Back to the built-in reviews and the "Sample data" tag. */
 export async function resetTestimonials(): Promise<Result> {
   await requireAdmin();
   if (await getDemo()) return { success: false, error: DEMO_OFF };

@@ -18,11 +18,11 @@ export function DemoProductsTable({ rows }: { rows: DemoProductRow[] }) {
   const [pending, start] = useTransition();
 
   function remove(row: DemoProductRow) {
-    if (!window.confirm(`Delete "${row.name}" from your demo?`)) return;
+    if (!window.confirm(`Delete "${row.name}" from your sample shop?`)) return;
     start(async () => {
       const result = await demoDeleteProduct(row.id);
       if (!result.success) toast.error(result.error);
-      else toast.success("Deleted from your demo");
+      else toast.success("Deleted from your sample shop");
       router.refresh();
     });
   }

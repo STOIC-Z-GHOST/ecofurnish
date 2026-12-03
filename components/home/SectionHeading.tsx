@@ -7,7 +7,7 @@ interface SectionHeadingProps {
   /** When set, the whole heading is a link with a chevron at the far end
    * (like "Score the top PCs & Accessories >" on Amazon). */
   href?: string;
-  /** Small outlined tag next to the title, e.g. "Demo data". */
+  /** Small outlined tag next to the title, e.g. "Sample data". */
   badge?: string;
 }
 

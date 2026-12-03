@@ -1,5 +1,5 @@
-// Demo data: these are sample reviews written for the portfolio build, not
-// real customers. The Testimonials section says so with a "Demo data" tag
+// Sample data: these are sample reviews written for the portfolio build, not
+// real customers. The Testimonials section says so with a "Sample data" tag
 // until the owner turns that tag off in Admin, Homepage (only do that for
 // reviews from real customers who agreed to be quoted).
 // The owner can replace all of this from Admin, Homepage.

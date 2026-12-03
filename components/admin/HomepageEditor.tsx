@@ -325,7 +325,7 @@ function TestimonialsEditor({
       <label className="flex items-start gap-2 text-sm">
         <input type="checkbox" className="mt-1" checked={demoTag} onChange={(e) => setDemoTag(e.target.checked)} />
         <span>
-          Show the small &quot;Demo data&quot; tag next to the heading. Leave this on while the reviews are samples you
+          Show the small &quot;Sample data&quot; tag next to the heading. Leave this on while the reviews are samples you
           wrote. Turn it off only for reviews from real customers who agreed to be quoted.
         </span>
       </label>

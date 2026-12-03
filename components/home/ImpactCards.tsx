@@ -1,5 +1,6 @@
 import { Leaf, Recycle, Truck } from "lucide-react";
 import SectionHeading from "./SectionHeading";
+import { ImpactNote } from "@/components/ImpactNote";
 
 interface ImpactCardsProps {
   /** Total plastic (kg) across one of every piece in the catalog. */
@@ -54,6 +55,7 @@ export default function ImpactCards({ plasticKg, pieces }: ImpactCardsProps) {
             </div>
           ))}
         </div>
+        <ImpactNote where="home" className="mt-5 max-w-3xl" />
       </div>
     </section>
   );

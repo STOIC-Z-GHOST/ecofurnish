@@ -188,7 +188,7 @@ export const SETTING_DEFS = [
   {
     key: "testimonials",
     group: "Homepage sections",
-    label: "Testimonials (demo data)",
+    label: "Testimonials (sample data)",
     description: "The What customers say section. These are sample reviews, so you may want to hide them on a live store.",
     default: true,
   },

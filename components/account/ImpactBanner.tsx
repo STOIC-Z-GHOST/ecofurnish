@@ -1,4 +1,5 @@
 import { Leaf } from "lucide-react";
+import { ImpactNote } from "@/components/ImpactNote";
 
 export function ImpactBanner({ kg }: { kg: number }) {
   return (
@@ -13,6 +14,7 @@ export function ImpactBanner({ kg }: { kg: number }) {
             ? "of plastic diverted from landfill by your orders, thank you."
             : "Place your first order to start tracking your impact."}
         </p>
+        <ImpactNote where="account" className="mt-2" />
       </div>
     </section>
   );

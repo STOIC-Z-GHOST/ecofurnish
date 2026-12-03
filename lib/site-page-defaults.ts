@@ -38,7 +38,7 @@ export const DEFAULT_ABOUT: AboutContent = {
     },
     {
       title: "Transparent impact",
-      text: 'Every product listing shows exactly how much plastic it diverted from landfills, no vague "eco-friendly" claims, just a real number per item.',
+      text: "Every product listing shows the plastic weight in kg that the shop entered for that piece, and the pages explain how each total is added up. No vague claims, just a figure per piece.",
     },
     {
       title: "Made close to home",
