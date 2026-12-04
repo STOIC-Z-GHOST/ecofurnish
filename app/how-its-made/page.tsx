@@ -74,6 +74,24 @@ const FILES: CaseFile[] = [
   },
 ];
 
+const BORROWED = [
+  {
+    from: "Amazon",
+    items: [
+      "The shop list on a phone is one column of cards, picture on the left and details on the right, like Amazon's search results. A furniture name is long, and a two-column grid cuts it off. From tablet size up it turns back into a normal grid.",
+      "A rating line under the product name, written like 4.5 \u2605 (12). A product with no reviews shows nothing, so there is no empty row.",
+      "Section headings that are one big link with an arrow at the far end, the way Amazon does its \"see more\" headings.",
+      "The chat assistant shows three tap-to-ask questions until the first message is sent, like the suggested questions in Amazon's assistant. A tap goes through exactly the same path as a typed question.",
+    ],
+  },
+  {
+    from: "Bitget",
+    items: [
+      "On a phone the chat button can be dragged anywhere and settles against the nearest edge when you let go, like the assistant bubble in the Bitget app. Drag it a little past the edge and it tucks half off the screen, out of the way of what you are reading. Tap it to bring it back and open the chat. On a desktop it stays in the corner.",
+    ],
+  },
+];
+
 const STACK = [
   { name: "Next.js 16 and React 19", note: "The pages, and the server code that takes payment" },
   { name: "Neon Postgres and Drizzle", note: "Products, orders, reviews, referrals, delivery records" },
@@ -182,6 +200,30 @@ export default async function HowItsMadePage() {
             </div>
           </article>
         ))}
+
+        <section className="mt-16">
+          <h2 className={`${styles.display} text-xl font-bold sm:text-2xl`}>Where I borrowed from</h2>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-[#d6d3c9]">
+            Some parts of the shop follow patterns from two apps I looked at, Amazon and Bitget. These are the
+            parts, and what each one is for.
+          </p>
+          <div className="mt-6 space-y-6">
+            {BORROWED.map((source) => (
+              <div key={source.from} className="border-2 border-[#efece4]/25">
+                <div className={`${styles.panel} px-5 pt-5 sm:px-8`}>
+                  <span className={styles.stamp}>{source.from}</span>
+                </div>
+                <ul className={`${styles.panel} space-y-4 px-5 pb-6 pt-4 sm:px-8`}>
+                  {source.items.map((item) => (
+                    <li key={item} className={`${styles.rule} pl-4 text-base leading-7`}>
+                      {item}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </section>
 
         <section className="mt-16">
           <h2 className={`${styles.display} text-xl font-bold sm:text-2xl`}>What it runs on</h2>

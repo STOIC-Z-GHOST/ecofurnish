@@ -17,8 +17,17 @@ type Guard =
 // capped: after MAX_PIN_FAILURES wrong tries inside PIN_WINDOW_MS the
 // delivery step locks until the window passes. Failed tries are logged as
 // delivery_claims rows with status "pin_failed" — deliberately NOT
-// "pending", so they never show in the dispatcher's review queue, never
-// block a retry, and need no database change.
+// "pending", so they never show in the dispatcher's review queue and never
+// block a retry. A try that is refused because the step is locked is
+// relabelled "pin_blocked" so it doesn't keep the lock alive.
+//
+// The attempt is written down BEFORE the PIN is checked, and the count
+// includes that row. Checking first and logging afterwards let a burst of
+// parallel guesses all pass the check (100 simultaneous guesses were all
+// evaluated); logging first means at most MAX_PIN_FAILURES of them can. A
+// burst of more than MAX_PIN_FAILURES at once is refused without checking
+// any of its PINs, and it doesn't start a lock, since those rows are
+// relabelled. Only the tries that were really checked count.
 const MAX_PIN_FAILURES = 5;
 const PIN_WINDOW_MS = 30 * 60 * 1000;
 
@@ -26,6 +35,16 @@ function pinsMatch(entered: string, actual: string): boolean {
   const a = Buffer.from(entered, "utf8");
   const b = Buffer.from(actual, "utf8");
   return a.length === b.length && timingSafeEqual(a, b);
+}
+
+const ALREADY_SUBMITTED = "Already submitted, waiting for dispatcher review.";
+
+// Postgres error 23505 = unique violation. Raised when two taps try to leave
+// a waiting claim for the same step, once batch H's index is in place. The
+// driver wraps database errors, so look one level down as well.
+function isUniqueViolation(error: unknown): boolean {
+  const e = error as { code?: string; cause?: { code?: string } } | null;
+  return e?.code === "23505" || e?.cause?.code === "23505";
 }
 
 // Coordinates come straight from the browser (or from anyone calling this
@@ -69,7 +88,7 @@ async function guardSubmission(token: string, expectedType: ClaimType): Promise<
     )
     .limit(1);
   if (existingPending) {
-    return { ok: false, error: "Already submitted, waiting for dispatcher review." };
+    return { ok: false, error: ALREADY_SUBMITTED };
   }
 
   return { ok: true, assignment };
@@ -79,9 +98,14 @@ export async function submitStartedDriving(token: string) {
   const guard = await guardSubmission(token, "started_driving");
   if (!guard.ok) return { success: false as const, error: guard.error };
 
-  await db
+  // The check in guardSubmission can't stop two taps that arrive together, so
+  // the insert itself refuses a second waiting claim (batch H's index).
+  const inserted = await db
     .insert(deliveryClaims)
-    .values({ assignmentId: guard.assignment.id, claimType: "started_driving" });
+    .values({ assignmentId: guard.assignment.id, claimType: "started_driving" })
+    .onConflictDoNothing()
+    .returning({ id: deliveryClaims.id });
+  if (inserted.length === 0) return { success: false as const, error: ALREADY_SUBMITTED };
 
   revalidatePath(`/driver/${token}`);
   return { success: true as const };
@@ -101,13 +125,18 @@ export async function submitNearDestination(token: string, lat: number, lng: num
     parseFloat(guard.assignment.deliveryLng)
   );
 
-  await db.insert(deliveryClaims).values({
-    assignmentId: guard.assignment.id,
-    claimType: "near_destination",
-    driverLat: lat.toFixed(6),
-    driverLng: lng.toFixed(6),
-    distanceMeters: distanceMeters.toFixed(1),
-  });
+  const inserted = await db
+    .insert(deliveryClaims)
+    .values({
+      assignmentId: guard.assignment.id,
+      claimType: "near_destination",
+      driverLat: lat.toFixed(6),
+      driverLng: lng.toFixed(6),
+      distanceMeters: distanceMeters.toFixed(1),
+    })
+    .onConflictDoNothing()
+    .returning({ id: deliveryClaims.id });
+  if (inserted.length === 0) return { success: false as const, error: ALREADY_SUBMITTED };
 
   revalidatePath(`/driver/${token}`);
   return { success: true as const };
@@ -119,9 +148,25 @@ export async function submitDelivered(token: string, lat: number, lng: number, p
   if (!isValidCoordinate(lat, lng) || typeof pin !== "string") {
     return { success: false as const, error: "We couldn't read your location, please try again." };
   }
+  const entered = pin.trim();
 
+  // 1. Write the attempt down first, as a failed one. If the PIN turns out
+  //    to be right, this same row becomes the claim in step 4.
+  const [attempt] = await db
+    .insert(deliveryClaims)
+    .values({
+      assignmentId: guard.assignment.id,
+      claimType: "delivered",
+      status: "pin_failed",
+      pinEntered: entered.slice(0, 12),
+      pinMatched: false,
+    })
+    .returning({ id: deliveryClaims.id });
+
+  // 2. Count the recent failed tries, this one included. The sixth and later
+  //    tries inside the window are refused without the PIN being looked at.
   const since = new Date(Date.now() - PIN_WINDOW_MS);
-  const recentFailures = await db
+  const recent = await db
     .select({ id: deliveryClaims.id })
     .from(deliveryClaims)
     .where(
@@ -132,51 +177,49 @@ export async function submitDelivered(token: string, lat: number, lng: number, p
         gte(deliveryClaims.createdAt, since)
       )
     )
-    .limit(MAX_PIN_FAILURES);
-  if (recentFailures.length >= MAX_PIN_FAILURES) {
+    .limit(MAX_PIN_FAILURES + 1);
+  if (recent.length > MAX_PIN_FAILURES) {
+    await db.update(deliveryClaims).set({ status: "pin_blocked" }).where(eq(deliveryClaims.id, attempt.id));
     return {
       success: false as const,
       error: "Too many incorrect PIN attempts. Please wait 30 minutes and try again, or contact your dispatcher.",
     };
   }
 
-  // A wrong PIN never creates a claim at all — the driver just gets
-  // told to try again. This is a deliberate simplification from the
-  // original "log every attempt" idea: if a mismatch DID create a
-  // pending claim, the "no duplicate pending claim" guard above would
-  // block the driver from immediately retrying a simple typo until a
-  // dispatcher happened to notice and decline it. Verifying before
-  // insert keeps the PIN a real access gate instead of a dead end.
-  if (!pinsMatch(pin.trim(), guard.assignment.buyerPin)) {
-    await db.insert(deliveryClaims).values({
-      assignmentId: guard.assignment.id,
-      claimType: "delivered",
-      status: "pin_failed",
-      pinEntered: pin.trim().slice(0, 12),
-      pinMatched: false,
-    });
+  // 3. A wrong PIN never creates a claim: the row stays a failed try and the
+  //    driver is told to try again, so a typo is not a dead end.
+  if (!pinsMatch(entered, guard.assignment.buyerPin)) {
     return {
       success: false as const,
       error: "That PIN doesn't match, please double check with the customer.",
     };
   }
 
+  // 4. Right PIN: the attempt row becomes the waiting claim. If another tap
+  //    already left one, the unique index refuses this and the row is set aside.
   const distanceMeters = haversineDistanceMeters(
     lat,
     lng,
     parseFloat(guard.assignment.deliveryLat),
     parseFloat(guard.assignment.deliveryLng)
   );
-
-  await db.insert(deliveryClaims).values({
-    assignmentId: guard.assignment.id,
-    claimType: "delivered",
-    driverLat: lat.toFixed(6),
-    driverLng: lng.toFixed(6),
-    distanceMeters: distanceMeters.toFixed(1),
-    pinEntered: pin.trim(),
-    pinMatched: true,
-  });
+  try {
+    await db
+      .update(deliveryClaims)
+      .set({
+        status: "pending",
+        driverLat: lat.toFixed(6),
+        driverLng: lng.toFixed(6),
+        distanceMeters: distanceMeters.toFixed(1),
+        pinEntered: entered,
+        pinMatched: true,
+      })
+      .where(eq(deliveryClaims.id, attempt.id));
+  } catch (error) {
+    if (!isUniqueViolation(error)) throw error;
+    await db.update(deliveryClaims).set({ status: "pin_blocked" }).where(eq(deliveryClaims.id, attempt.id));
+    return { success: false as const, error: ALREADY_SUBMITTED };
+  }
 
   revalidatePath(`/driver/${token}`);
   return { success: true as const };

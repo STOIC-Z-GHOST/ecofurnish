@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { pgTable, text, numeric, integer, timestamp, boolean, uniqueIndex, index } from "drizzle-orm/pg-core";
 
 export const products = pgTable("products", {
@@ -423,7 +424,13 @@ export const deliveryClaims = pgTable("delivery_claims", {
   dispatcherNote: text("dispatcher_note"),
   createdAt: timestamp("created_at").defaultNow().notNull(),
   reviewedAt: timestamp("reviewed_at"),
-});
+}, (t) => [
+  // Only one claim per delivery step can be waiting for review at a time, so
+  // two taps that arrive together can't both leave one (batch H).
+  uniqueIndex("delivery_claims_one_pending_idx")
+    .on(t.assignmentId, t.claimType)
+    .where(sql`${t.status} = 'pending'`),
+]);
 
 // One row per person who's ever requested (or been granted) Telegram
 // bot access via the self-service flow — see app/api/telegram/webhook
