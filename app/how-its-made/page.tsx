@@ -175,6 +175,29 @@ export default async function HowItsMadePage() {
           </div>
         </section>
 
+        <section className="mt-14">
+          <h2 className={`${styles.display} text-2xl font-bold sm:text-3xl`}>The day nothing changed</h2>
+          <div className={`${styles.rule} mt-6 space-y-5 pl-5 text-base leading-8 sm:pl-7 sm:text-lg sm:leading-9`}>
+            <p>
+              Not every mistake in this project was clever. One of them had me staring at code with nothing
+              wrong in it. I would change something, push it, refresh the site, and see exactly what I saw
+              before. So I did what you do: I went through the code looking for forgotten parts and errors.
+              Then I went through it again, as if the bug would be shy the first time.
+            </p>
+            <p>
+              The code was fine. The website was just watching a different branch. I had left my backup branch
+              connected and never pointed the site back at main, so the site kept showing the old version,
+              calmly and perfectly, like a shop assistant who never heard the prices had changed. My new work
+              was going to a branch the site was not looking at.
+            </p>
+            <p>
+              The fix was a setting, not a line of code. Good news: nothing was wrong with my code. Bad news: I
+              had spent the whole time proving it. Now when a change does not show up, the first thing I check
+              is which branch the site is deploying from, before I open a single file.
+            </p>
+          </div>
+        </section>
+
         {FILES.map((file) => (
           <article key={file.number} className="mt-16">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">

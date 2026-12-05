@@ -5,7 +5,7 @@
 
 // Bump this number whenever caching rules change: every device deletes the
 // older caches the next time it loads the site.
-const CACHE_VERSION = 'ecofurnish-v3';
+const CACHE_VERSION = 'ecofurnish-v4';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const PAGE_CACHE = `${CACHE_VERSION}-pages`;
 
@@ -71,6 +71,14 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
+  // Requests to other sites (map tiles, Google profile photos, and so on) are
+  // left to the browser. A worker's own fetch() is checked against the
+  // connect-src of this file's Content-Security-Policy, which does not list
+  // those sites, so re-fetching them here made them fail: the delivery map
+  // showed a blank grey box. The page's img-src already decides what images
+  // may load, and the browser's own cache still applies.
+  if (url.origin !== self.location.origin) return;
+
   // Same-origin routes that must always be fresh: skip entirely, let the browser fetch normally.
   if (url.origin === self.location.origin && isNeverCache(url.pathname)) {
     return;
@@ -129,7 +137,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Everything else (including cross-origin product photography): stale-while-revalidate,
+  // Everything else on this site: stale-while-revalidate,
   // best-effort only — never block or fail the request because of a caching error.
   event.respondWith(
     caches.match(request).then((cached) => {
