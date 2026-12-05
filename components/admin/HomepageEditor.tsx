@@ -14,8 +14,11 @@ import {
   saveTestimonials,
   uploadHeroImage,
 } from "@/app/admin/homepage/actions";
+import { demoResetHero, demoResetTestimonials, demoSaveHero, demoSaveTestimonials } from "@/app/actions/demo";
+import { shrinkPhoto } from "@/lib/resize-image";
 import {
   BUILT_IN as BUILT_IN_LIST,
+  DEMO_PHOTO_MAX_CHARS,
   HERO_DEFAULTS,
   HERO_LIMITS,
   LONG_DASH,
@@ -24,6 +27,16 @@ import {
   type HeroContent,
   type HomeTestimonial,
 } from "@/lib/site-content-shared";
+
+/**
+ * real  = the signed-in owner: saves to the real site, photos go to storage.
+ * demo  = demo mode (a guest or the owner): saves to their private copy.
+ * local = a guest without demo mode: everything works on this page, nothing is kept.
+ */
+export type EditorMode = "real" | "demo" | "local";
+
+const LOCAL_NOTE =
+  "Not saved. In the guest view your edits stay on this page only. Turn on demo mode (the switch on the home page) to keep them and see them on the site.";
 
 function Counter({ value, max }: { value: string; max: number }) {
   return (
@@ -46,7 +59,7 @@ function Field({ label, value, max, children }: { label: string; value: string; 
   );
 }
 
-function HeroEditor({ initial, edited }: { initial: HeroContent; edited: boolean }) {
+function HeroEditor({ initial, edited, mode }: { initial: HeroContent; edited: boolean; mode: EditorMode }) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [headline, setHeadline] = useState(initial.headline);
   const [paragraph, setParagraph] = useState(initial.paragraph);
@@ -61,6 +74,23 @@ function HeroEditor({ initial, edited }: { initial: HeroContent; edited: boolean
   async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+
+    // Guests and demo mode: shrink the photo here and keep it inside the
+    // private copy. Nothing goes to the shop's storage.
+    if (mode !== "real") {
+      setUploading(true);
+      try {
+        setImage(await shrinkPhoto(file, DEMO_PHOTO_MAX_CHARS));
+        toast.success(mode === "demo" ? "Photo ready. Press Save to show it on your demo site." : "Photo ready for the preview.");
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "That photo couldn't be used.");
+      } finally {
+        setUploading(false);
+        if (fileRef.current) fileRef.current.value = "";
+      }
+      return;
+    }
+
     const objectUrl = URL.createObjectURL(file);
     setLocalPreview(objectUrl);
     setUploading(true);
@@ -88,9 +118,14 @@ function HeroEditor({ initial, edited }: { initial: HeroContent; edited: boolean
   }
 
   function save() {
+    if (mode === "local") {
+      toast.info(LOCAL_NOTE);
+      return;
+    }
     start(async () => {
       try {
-        const result = await saveHero({ headline, paragraph, button, image, imageAlt });
+        const input = { headline, paragraph, button, image, imageAlt };
+        const result = mode === "demo" ? await demoSaveHero(input) : await saveHero(input);
         if (!result.success) toast.error(result.error);
         else {
           toast.success("Hero saved.");
@@ -106,7 +141,7 @@ function HeroEditor({ initial, edited }: { initial: HeroContent; edited: boolean
     if (!window.confirm("Go back to the built-in headline, paragraph, button and photo?")) return;
     start(async () => {
       try {
-        const result = await resetHero();
+        const result = mode === "local" ? ({ success: true } as const) : mode === "demo" ? await demoResetHero() : await resetHero();
         if (!result.success) {
           toast.error(result.error);
           return;
@@ -162,7 +197,7 @@ function HeroEditor({ initial, edited }: { initial: HeroContent; edited: boolean
         <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp" className="hidden" onChange={onFile} disabled={uploading} />
         <Button type="button" variant="outline" disabled={uploading || pending} onClick={() => fileRef.current?.click()}>
           <ImagePlus className="h-4 w-4" />
-          {uploading ? "Uploading…" : "Upload a new photo"}
+          {uploading ? (mode === "real" ? "Uploading…" : "Preparing…") : "Upload a new photo"}
         </Button>
         {image !== HERO_DEFAULTS.image && (
           <Button type="button" variant="ghost" disabled={uploading || pending} onClick={() => setImage(HERO_DEFAULTS.image)}>
@@ -170,8 +205,9 @@ function HeroEditor({ initial, edited }: { initial: HeroContent; edited: boolean
           </Button>
         )}
         <p className="text-xs text-muted-foreground">
-          A wide living-room photo works best (at least 1600 px across). JPEG, PNG or WebP, up to 4MB. The left side sits
-          under the text, so keep it calm there.
+          {mode === "real"
+            ? "A wide living-room photo works best (at least 1600 px across). JPEG, PNG or WebP, up to 4MB. The left side sits under the text, so keep it calm there."
+            : "Pick any JPEG, PNG or WebP from your device. It is shrunk in your browser and kept only in your private copy. It is never uploaded to the shop."}
         </p>
       </div>
 
@@ -215,10 +251,12 @@ function TestimonialsEditor({
   initial,
   edited,
   initialDemoTag,
+  mode,
 }: {
   initial: HomeTestimonial[];
   edited: boolean;
   initialDemoTag: boolean;
+  mode: EditorMode;
 }) {
   const [items, setItems] = useState<HomeTestimonial[]>(initial);
   const [demoTag, setDemoTag] = useState(initialDemoTag);
@@ -237,9 +275,13 @@ function TestimonialsEditor({
     });
 
   function save() {
+    if (mode === "local") {
+      toast.info(LOCAL_NOTE);
+      return;
+    }
     start(async () => {
       try {
-        const result = await saveTestimonials(items, demoTag);
+        const result = mode === "demo" ? await demoSaveTestimonials(items, demoTag) : await saveTestimonials(items, demoTag);
         if (!result.success) toast.error(result.error);
         else {
           toast.success("Reviews saved.");
@@ -255,7 +297,7 @@ function TestimonialsEditor({
     if (!window.confirm("Go back to the built-in reviews?")) return;
     start(async () => {
       try {
-        const result = await resetTestimonials();
+        const result = mode === "local" ? ({ success: true } as const) : mode === "demo" ? await demoResetTestimonials() : await resetTestimonials();
         if (!result.success) {
           toast.error(result.error);
           return;
@@ -352,17 +394,31 @@ export default function HomepageEditor({
   testimonials,
   testimonialsEdited,
   demoTag,
+  mode = "real",
 }: {
   hero: HeroContent;
   heroEdited: boolean;
   testimonials: HomeTestimonial[];
   testimonialsEdited: boolean;
   demoTag: boolean;
+  mode?: EditorMode;
 }) {
   return (
     <div className="max-w-3xl space-y-8">
-      <HeroEditor initial={hero} edited={heroEdited} />
-      <TestimonialsEditor initial={testimonials} edited={testimonialsEdited} initialDemoTag={demoTag} />
+      {mode === "demo" && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <strong>Demo mode.</strong> Save changes your private demo copy of the site only. Open the home page to see
+          it. The real homepage is never touched.
+        </p>
+      )}
+      {mode === "local" && (
+        <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
+          <strong>Guest view.</strong> Try the editor and the photo upload. Your edits stay on this page and are not
+          saved. To keep them and see them on the site, turn on demo mode with the switch on the home page.
+        </p>
+      )}
+      <HeroEditor initial={hero} edited={heroEdited} mode={mode} />
+      <TestimonialsEditor initial={testimonials} edited={testimonialsEdited} initialDemoTag={demoTag} mode={mode} />
     </div>
   );
 }

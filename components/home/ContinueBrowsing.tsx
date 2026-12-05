@@ -45,7 +45,7 @@ export default function ContinueBrowsing() {
             </p>
           </div>
 
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-transform group-hover:translate-x-0.5">
+          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-transform group-hover:translate-x-0.5">
             Continue browsing
             <ArrowRight className="h-4 w-4" />
           </span>

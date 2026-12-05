@@ -21,6 +21,7 @@ export type GuestFeature =
   | "guestDispatchers"
   | "guestTelegram"
   | "guestPages"
+  | "guestHomepage"
   | "guestSettings"
   | "guestGuests";
 

@@ -191,7 +191,7 @@ export default function ProductHoverDetail({
           tabIndex={-1}
           disabled={product.stock <= 0}
           onClick={handleAddToCart}
-          className="flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-primary py-2.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 sm:text-sm"
+          className="flex flex-1 items-center justify-center gap-1.5 rounded-md bg-primary py-2.5 text-xs font-medium text-primary-foreground transition-colors hover:bg-primary/90 disabled:pointer-events-none disabled:opacity-50 sm:text-sm"
         >
           <ShoppingCart className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
           {product.stock > 0 ? "Add to Cart" : "Out of Stock"}

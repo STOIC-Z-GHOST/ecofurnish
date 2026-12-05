@@ -26,6 +26,12 @@ export interface DemoState {
   pages: Record<string, { title: string; body: string }>;
   /** Switch values the visitor has changed; anything missing uses the default. */
   settings: Record<string, boolean | string>;
+  /** Homepage wording the visitor has changed (hero and reviews). Missing = the real wording. */
+  home?: {
+    hero?: { headline: string; paragraph: string; button: string; image: string; imageAlt: string };
+    testimonials?: { id: string; name: string; role: string; comment: string }[];
+    testimonialsDemoTag?: boolean;
+  };
 }
 
 const COOKIE = "eco_demo";

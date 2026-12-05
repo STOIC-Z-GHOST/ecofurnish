@@ -53,6 +53,70 @@ export function isAllowedPhotoUrl(value: string): boolean {
   }
 }
 
+/**
+ * Guests and demo mode can't put files in the shop's storage, so a photo they
+ * pick is shrunk in their browser and kept as a data address inside their own
+ * private copy. Only small JPEG, PNG or WebP data addresses are accepted (never
+ * SVG, which can carry script), and never for the real site.
+ */
+export const DEMO_PHOTO_MAX_CHARS = 450_000;
+const DATA_PHOTO = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
+export function isDataPhotoUrl(value: string, maxChars = DEMO_PHOTO_MAX_CHARS): boolean {
+  return value.length <= maxChars && DATA_PHOTO.test(value);
+}
+export function isAllowedDemoPhotoUrl(value: string): boolean {
+  return isAllowedPhotoUrl(value) || isDataPhotoUrl(value);
+}
+
+export type Checked<T> = { ok: true; value: T } | { ok: false; error: string };
+
+export interface HeroInput {
+  headline: string;
+  paragraph: string;
+  button: string;
+  image: string;
+  imageAlt: string;
+}
+
+/** The one set of rules for hero wording, used by the real save and the demo save. */
+export function checkHero(input: HeroInput, allowDataPhoto = false): Checked<HeroInput> {
+  const headline = String(input?.headline ?? "").trim();
+  const paragraph = String(input?.paragraph ?? "").trim();
+  const button = String(input?.button ?? "").trim();
+  const image = String(input?.image ?? "").trim();
+  const imageAlt = String(input?.imageAlt ?? "").trim();
+
+  if (!headline) return { ok: false, error: "The headline can't be empty." };
+  if (!paragraph) return { ok: false, error: "The paragraph can't be empty." };
+  if (!button) return { ok: false, error: "The button text can't be empty." };
+  if (headline.length > HERO_LIMITS.headline) return { ok: false, error: `The headline is longer than ${HERO_LIMITS.headline} characters.` };
+  if (paragraph.length > HERO_LIMITS.paragraph) return { ok: false, error: `The paragraph is longer than ${HERO_LIMITS.paragraph} characters.` };
+  if (button.length > HERO_LIMITS.button) return { ok: false, error: `The button text is longer than ${HERO_LIMITS.button} characters.` };
+  if (imageAlt.length > HERO_LIMITS.imageAlt) return { ok: false, error: `The photo description is longer than ${HERO_LIMITS.imageAlt} characters.` };
+  if ([headline, paragraph, button, imageAlt].some((t) => LONG_DASH.test(t))) return { ok: false, error: LONG_DASH_MESSAGE };
+  const photoOk = allowDataPhoto ? isAllowedDemoPhotoUrl(image) : isAllowedPhotoUrl(image);
+  if (!photoOk) return { ok: false, error: "That photo can't be used. Upload one with the button instead." };
+  return { ok: true, value: { headline, paragraph, button, image, imageAlt } };
+}
+
+/** The one set of rules for the reviews list. A half-filled card is an error, not something to drop quietly. */
+export function checkTestimonials(items: unknown): Checked<HomeTestimonial[]> {
+  if (!Array.isArray(items)) return { ok: false, error: "Nothing to save." };
+  if (items.length > TESTIMONIAL_LIMITS.max) return { ok: false, error: `You can show up to ${TESTIMONIAL_LIMITS.max} reviews.` };
+  for (let i = 0; i < items.length; i++) {
+    const t = (items[i] ?? {}) as Record<string, unknown>;
+    const name = String(t.name ?? "").trim();
+    const role = String(t.role ?? "").trim();
+    const comment = String(t.comment ?? "").trim();
+    if (!name || !comment) return { ok: false, error: `Review ${i + 1} needs a name and a comment, or remove it.` };
+    if (name.length > TESTIMONIAL_LIMITS.name) return { ok: false, error: `Review ${i + 1}: the name is longer than ${TESTIMONIAL_LIMITS.name} characters.` };
+    if (role.length > TESTIMONIAL_LIMITS.role) return { ok: false, error: `Review ${i + 1}: the line under the name is longer than ${TESTIMONIAL_LIMITS.role} characters.` };
+    if (comment.length > TESTIMONIAL_LIMITS.comment) return { ok: false, error: `Review ${i + 1}: the comment is longer than ${TESTIMONIAL_LIMITS.comment} characters.` };
+    if ([name, role, comment].some((x) => LONG_DASH.test(x))) return { ok: false, error: `Review ${i + 1}: ${LONG_DASH_MESSAGE}` };
+  }
+  return { ok: true, value: cleanTestimonials(items) };
+}
+
 /** Trim, drop empty entries, cap lengths and the number of reviews. */
 export function cleanTestimonials(input: unknown): HomeTestimonial[] {
   if (!Array.isArray(input)) return [];

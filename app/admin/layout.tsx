@@ -32,6 +32,7 @@ const GUEST_LINKS: (GlowNavLink & { feature: GuestFeature })[] = [
   { href: "/admin/dispatchers", label: "Dispatchers", feature: "guestDispatchers" },
   { href: "/admin/telegram", label: "Telegram Access", feature: "guestTelegram" },
   { href: "/admin/pages", label: "Pages", feature: "guestPages" },
+  { href: "/admin/homepage", label: "Homepage", feature: "guestHomepage" },
   { href: "/admin/settings", label: "Settings", feature: "guestSettings" },
   { href: "/admin/guests", label: "Guests", feature: "guestGuests" },
 ];

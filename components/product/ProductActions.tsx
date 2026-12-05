@@ -19,7 +19,7 @@ const FOOTER = "mt-auto flex items-center gap-1 border-0 bg-transparent p-3 pt-1
 // min-w-0 + shrink let the button give up width to the heart instead of
 // pushing it out of the card; the cart icon is dropped on phones to save room.
 const BUTTON =
-  "h-10 min-w-0 flex-1 shrink items-center justify-center gap-1.5 rounded-full px-3 text-[13px] sm:px-4 sm:text-sm";
+  "h-10 min-w-0 flex-1 shrink items-center justify-center gap-1.5 rounded-md px-3 text-[13px] sm:px-4 sm:text-sm";
 
 export default function ProductActions({
   product,

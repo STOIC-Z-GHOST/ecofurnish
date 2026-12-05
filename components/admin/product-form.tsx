@@ -22,9 +22,14 @@ import { distinctValues } from "@/lib/variant-utils";
 import { toast } from "sonner";
 import { RESTOCK_AFTER_HOURS, RESTOCK_QUANTITY } from "@/lib/restock-config";
 import { saveSandboxProduct } from "@/lib/sandbox-store";
+import { shrinkPhoto } from "@/lib/resize-image";
 import { demoSaveProduct } from "@/app/actions/demo";
 
-// The photos that ship with the site, offered in demo mode (where uploads are off).
+// Photos picked in the guest view or demo mode are shrunk to this size (in characters) and kept in the
+// visitor's own copy. The demo save refuses anything larger.
+const PRIVATE_PHOTO_MAX_CHARS = 250_000;
+
+// The photos that ship with the site, offered in demo mode as a quick pick.
 const SAMPLE_PHOTOS = [
   "chair.jpg",
   "eco-bar-stool.jpg",
@@ -225,9 +230,19 @@ export function ProductForm({
   async function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
+    // Guest and demo copies can't use the shop's storage. The photo is shrunk
+    // here and kept inside their own copy, so uploading is allowed without
+    // ever sending a file to the shop.
     if (sandbox || demo) {
-      toast.info(demo ? "Photo uploads are turned off in demo mode. Pick a sample photo instead." : "Photo uploads are turned off in the guest sandbox.");
-      e.target.value = "";
+      setUploading(true);
+      try {
+        update("imageUrl", await shrinkPhoto(file, PRIVATE_PHOTO_MAX_CHARS));
+      } catch (err) {
+        toast.error(err instanceof Error ? err.message : "That photo couldn't be used.");
+      } finally {
+        setUploading(false);
+        e.target.value = "";
+      }
       return;
     }
 
@@ -279,8 +294,27 @@ export function ProductForm({
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) return;
     if (sandbox || demo) {
-      toast.info(demo ? "Photo uploads are turned off in demo mode. Pick a sample photo instead." : "Photo uploads are turned off in the guest sandbox.");
-      e.target.value = "";
+      const room = MAX_EXTRA_PHOTOS - values.images.length;
+      if (room <= 0) {
+        toast.error(`You can add up to ${MAX_EXTRA_PHOTOS} extra photos.`);
+        e.target.value = "";
+        return;
+      }
+      setUploadingExtra(true);
+      const added: string[] = [];
+      try {
+        for (const file of files.slice(0, room)) {
+          try {
+            added.push(await shrinkPhoto(file, PRIVATE_PHOTO_MAX_CHARS));
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "That photo couldn't be used.");
+          }
+        }
+        if (added.length > 0) update("images", [...values.images, ...added]);
+      } finally {
+        setUploadingExtra(false);
+        e.target.value = "";
+      }
       return;
     }
 
@@ -425,14 +459,14 @@ export function ProductForm({
     <form onSubmit={handleSubmit} className="max-w-xl space-y-4">
       {demo && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          <strong>Demo mode.</strong> This changes your private demo shop only. Pick one of the sample
-          photos below, since uploads are turned off.
+          <strong>Demo mode.</strong> This changes your private demo shop only. You can pick one of the sample
+          photos or add your own; your own stay in your private copy and are never uploaded to the shop.
         </p>
       )}
       {sandbox && (
         <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm">
-          <strong>Sandbox.</strong> Saving only changes what <em>you</em> see, in this browser. Photo
-          uploads are turned off.
+          <strong>Sandbox.</strong> Saving only changes what <em>you</em> see, in this browser. Photos you add
+          stay in this browser too and are never uploaded to the shop.
         </p>
       )}
       <div className="space-y-1.5">
@@ -692,9 +726,15 @@ export function ProductForm({
               <ImagePlus className="h-4 w-4" />
               {uploading ? "Uploading…" : values.imageUrl ? "Replace image" : "Upload image"}
             </Button>
-            <p className="text-xs text-muted-foreground">JPEG, PNG, or WebP, up to 4MB.</p>
+            <p className="text-xs text-muted-foreground">
+              {sandbox || demo
+                ? "JPEG, PNG, or WebP. The photo is shrunk in your browser and kept only in your private copy."
+                : "JPEG, PNG, or WebP, up to 4MB."}
+            </p>
+            {/* A photo picked in the guest view or demo mode is a long data address: say so instead of printing it. */}
             <Input
-              value={values.imageUrl}
+              value={values.imageUrl.startsWith("data:") ? "Photo from your device" : values.imageUrl}
+              readOnly={values.imageUrl.startsWith("data:")}
               onChange={(e) => update("imageUrl", e.target.value)}
               placeholder="Or paste an image URL directly"
               className="text-xs"

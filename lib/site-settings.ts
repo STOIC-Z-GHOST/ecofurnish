@@ -142,6 +142,14 @@ export const SETTING_DEFS = [
     default: false,
   },
   {
+    key: "guestHomepage",
+    group: "Guest settings",
+    label: "Homepage",
+    description:
+      "Try the hero and reviews editor, photo upload included. Nothing real is changed; with demo mode on, the edits show on their own private copy of the site.",
+    default: true,
+  },
+  {
     key: "guestSettings",
     group: "Guest settings",
     label: "Settings",

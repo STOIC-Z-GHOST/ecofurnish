@@ -7,11 +7,13 @@ import "server-only";
 import { cache } from "react";
 import { db } from "@/db";
 import { siteSettings } from "@/db/schema";
+import { getDemo } from "@/lib/demo/sandbox";
 import {
   BUILT_IN,
   HERO_DEFAULTS,
   cleanTestimonials,
   isAllowedPhotoUrl,
+  isAllowedDemoPhotoUrl,
   type HeroContent,
   type HomeTestimonial,
 } from "@/lib/site-content-shared";
@@ -79,12 +81,35 @@ async function load(): Promise<HomeContent> {
     }
   }
 
+  let testimonialsDemoTag = map.get(CONTENT_KEYS.testimonialsDemoTag) !== "false";
+  let heroEditedFinal = heroEdited;
+  let testimonialsEditedFinal = testimonialsEdited;
+
+  // Demo mode: the visitor's private copy sits on top of the real wording. It
+  // is read-only here and never written back to the real settings.
+  const demo = await getDemo();
+  const mine = demo?.state.home;
+  if (mine?.hero) {
+    const h = mine.hero;
+    hero.headline = h.headline || hero.headline;
+    hero.paragraph = h.paragraph || hero.paragraph;
+    hero.button = h.button || hero.button;
+    hero.image = h.image && isAllowedDemoPhotoUrl(h.image) ? h.image : hero.image;
+    hero.imageAlt = h.imageAlt || (hero.image !== HERO_DEFAULTS.image ? "Homepage welcome photo" : HERO_DEFAULTS.imageAlt);
+    heroEditedFinal = true;
+  }
+  if (Array.isArray(mine?.testimonials)) {
+    testimonials = cleanTestimonials(mine.testimonials);
+    testimonialsEditedFinal = true;
+  }
+  if (typeof mine?.testimonialsDemoTag === "boolean") testimonialsDemoTag = mine.testimonialsDemoTag;
+
   return {
     hero,
-    heroEdited,
+    heroEdited: heroEditedFinal,
     testimonials,
-    testimonialsEdited,
-    testimonialsDemoTag: map.get(CONTENT_KEYS.testimonialsDemoTag) !== "false",
+    testimonialsEdited: testimonialsEditedFinal,
+    testimonialsDemoTag,
   };
 }
 

@@ -7,6 +7,13 @@ import { getAdminAccess } from "@/lib/require-admin";
 import { getDemo, saveDemoState, startDemo, stopDemo, type DemoProduct } from "@/lib/demo/sandbox";
 import { SETTING_DEFS, TEXT_DEFS } from "@/lib/site-settings";
 import { isSitePageSlug } from "@/lib/site-page-defaults";
+import {
+  checkHero,
+  checkTestimonials,
+  isDataPhotoUrl,
+  type HeroInput,
+  type HomeTestimonial,
+} from "@/lib/site-content-shared";
 
 /**
  * Everything a visitor can do in DEMO MODE. These actions only ever touch the
@@ -70,12 +77,33 @@ function str(value: unknown, max: number, label: string, required = false) {
   return s;
 }
 
-// Only addresses that can't run code: a path on this site or an https link.
+// Only addresses that can't run code: a path on this site, an https link, or
+// a small JPEG, PNG or WebP photo the visitor picked and that their browser
+// shrank (see lib/resize-image.ts). Photos picked this way live only inside
+// their own private copy.
+const PRODUCT_PHOTO_MAX_CHARS = 250_000;
 function photo(value: unknown) {
+  if (typeof value === "string" && value.trim().startsWith("data:")) {
+    const d = value.trim();
+    if (!isDataPhotoUrl(d, PRODUCT_PHOTO_MAX_CHARS)) {
+      throw new Error("That photo can't be used. Try a smaller JPEG, PNG or WebP.");
+    }
+    return d;
+  }
   const s = str(value, 500, "Photo address");
   if (s && !s.startsWith("/") && !s.startsWith("https://")) throw new Error("Photo address must start with / or https://");
   if (s.startsWith("//")) throw new Error("Photo address is not valid.");
   return s;
+}
+
+// A private copy can hold photos now, so it gets a ceiling. Without one a
+// visitor could keep adding photos until the table row is enormous.
+const MAX_STATE_CHARS = 3_000_000;
+async function saveCapped(demo: { id: string; state: Parameters<typeof saveDemoState>[1] }) {
+  if (JSON.stringify(demo.state).length > MAX_STATE_CHARS) {
+    throw new Error("Your demo copy is full. Remove a photo or two and try again.");
+  }
+  await saveDemoState(demo.id, demo.state);
 }
 
 export async function demoSaveProduct(id: string | null, input: ProductInput): Promise<Result> {
@@ -116,7 +144,7 @@ export async function demoSaveProduct(id: string | null, input: ProductInput): P
       if (products.length >= MAX_PRODUCTS) throw new Error(`Demo mode holds up to ${MAX_PRODUCTS} products.`);
       products.push(clean);
     }
-    await saveDemoState(demo.id, demo.state);
+    await saveCapped(demo);
     return done();
   } catch (e) {
     return fail(e);
@@ -143,6 +171,57 @@ export async function demoSavePage(slug: string, page: { title: string; body: st
       body: str(page.body, 20000, "Text", true),
     };
     await saveDemoState(demo.id, demo.state);
+    return done();
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function demoSaveHero(input: HeroInput): Promise<Result> {
+  try {
+    const demo = await requireDemo();
+    const checked = checkHero(input, true);
+    if (!checked.ok) throw new Error(checked.error);
+    demo.state.home = { ...(demo.state.home ?? {}), hero: checked.value };
+    await saveCapped(demo);
+    return done();
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function demoResetHero(): Promise<Result> {
+  try {
+    const demo = await requireDemo();
+    if (demo.state.home) delete demo.state.home.hero;
+    await saveCapped(demo);
+    return done();
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function demoSaveTestimonials(items: HomeTestimonial[], demoTag: boolean): Promise<Result> {
+  try {
+    const demo = await requireDemo();
+    const checked = checkTestimonials(items);
+    if (!checked.ok) throw new Error(checked.error);
+    demo.state.home = { ...(demo.state.home ?? {}), testimonials: checked.value, testimonialsDemoTag: Boolean(demoTag) };
+    await saveCapped(demo);
+    return done();
+  } catch (e) {
+    return fail(e);
+  }
+}
+
+export async function demoResetTestimonials(): Promise<Result> {
+  try {
+    const demo = await requireDemo();
+    if (demo.state.home) {
+      delete demo.state.home.testimonials;
+      delete demo.state.home.testimonialsDemoTag;
+    }
+    await saveCapped(demo);
     return done();
   } catch (e) {
     return fail(e);

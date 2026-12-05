@@ -1,34 +1,31 @@
-import { requireAdminPage } from "@/lib/require-admin";
+import { requireAdminViewPage } from "@/lib/require-admin";
 import { getDemo } from "@/lib/demo/sandbox";
 import { getHomeContent } from "@/lib/site-content";
-import HomepageEditor from "@/components/admin/HomepageEditor";
+import HomepageEditor, { type EditorMode } from "@/components/admin/HomepageEditor";
 
-// Real admins only. Guests never reach this page (it is not in their menu and
-// requireAdminPage turns them away), and demo mode can't change the real site.
+// Who gets which editor:
+//   the owner            -> edits the real homepage
+//   anyone in demo mode  -> edits their own private copy (the owner included)
+//   a guest, no demo     -> can try it, nothing is kept
+// A guest only gets here when the owner has the Homepage switch on in
+// Settings > Guest settings. Every save checks again on the server.
 export default async function AdminHomepagePage() {
-  await requireAdminPage();
-
-  if (await getDemo()) {
-    return (
-      <div>
-        <h2 className="mb-2 text-lg font-semibold">Homepage</h2>
-        <p className="max-w-2xl rounded-lg border border-border/60 bg-muted/20 p-4 text-sm text-muted-foreground">
-          Demo mode is on, and it never changes the real site. Switch demo mode off with the toggle on the home
-          page, then come back here to edit the hero and the testimonials.
-        </p>
-      </div>
-    );
-  }
+  const { isGuest } = await requireAdminViewPage("guestHomepage");
+  const demo = await getDemo();
+  const mode: EditorMode = demo ? "demo" : isGuest ? "local" : "real";
 
   const content = await getHomeContent();
   return (
     <div>
       <h2 className="mb-2 text-lg font-semibold">Homepage</h2>
       <p className="mb-8 max-w-2xl text-sm text-muted-foreground">
-        Change the welcome banner and the customer reviews. Changes appear on the homepage within a moment of saving.
-        Use Reset to go back to the built-in wording any time.
+        Change the welcome banner and the customer reviews.
+        {mode === "real" &&
+          " Changes appear on the homepage within a moment of saving. Use Reset to go back to the built-in wording any time."}
       </p>
       <HomepageEditor
+        key={mode}
+        mode={mode}
         hero={content.hero}
         heroEdited={content.heroEdited}
         testimonials={content.testimonials}

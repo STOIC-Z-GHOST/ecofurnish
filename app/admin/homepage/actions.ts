@@ -9,12 +9,9 @@ import { requireAdmin } from "@/lib/require-admin";
 import { getDemo } from "@/lib/demo/sandbox";
 import { CONTENT_KEYS } from "@/lib/site-content";
 import {
-  HERO_LIMITS,
-  LONG_DASH,
-  LONG_DASH_MESSAGE,
-  TESTIMONIAL_LIMITS,
-  cleanTestimonials,
-  isAllowedPhotoUrl,
+  checkHero,
+  checkTestimonials,
+  type HeroInput,
   type HomeTestimonial,
 } from "@/lib/site-content-shared";
 
@@ -63,34 +60,14 @@ export async function uploadHeroImage(formData: FormData) {
   }
 }
 
-export interface HeroInput {
-  headline: string;
-  paragraph: string;
-  button: string;
-  image: string;
-  imageAlt: string;
-}
-
 export async function saveHero(input: HeroInput): Promise<Result> {
   const session = await requireAdmin();
   if (await getDemo()) return { success: false, error: DEMO_OFF };
   const by = session.user.email ?? session.user.id;
 
-  const headline = String(input?.headline ?? "").trim();
-  const paragraph = String(input?.paragraph ?? "").trim();
-  const button = String(input?.button ?? "").trim();
-  const image = String(input?.image ?? "").trim();
-  const imageAlt = String(input?.imageAlt ?? "").trim();
-
-  if (!headline) return { success: false, error: "The headline can't be empty." };
-  if (!paragraph) return { success: false, error: "The paragraph can't be empty." };
-  if (!button) return { success: false, error: "The button text can't be empty." };
-  if (headline.length > HERO_LIMITS.headline) return { success: false, error: `The headline is longer than ${HERO_LIMITS.headline} characters.` };
-  if (paragraph.length > HERO_LIMITS.paragraph) return { success: false, error: `The paragraph is longer than ${HERO_LIMITS.paragraph} characters.` };
-  if (button.length > HERO_LIMITS.button) return { success: false, error: `The button text is longer than ${HERO_LIMITS.button} characters.` };
-  if (imageAlt.length > HERO_LIMITS.imageAlt) return { success: false, error: `The photo description is longer than ${HERO_LIMITS.imageAlt} characters.` };
-  if ([headline, paragraph, button, imageAlt].some((t) => LONG_DASH.test(t))) return { success: false, error: LONG_DASH_MESSAGE };
-  if (!isAllowedPhotoUrl(image)) return { success: false, error: "That photo can't be used. Upload one with the button instead." };
+  const checked = checkHero(input);
+  if (!checked.ok) return { success: false, error: checked.error };
+  const { headline, paragraph, button, image, imageAlt } = checked.value;
 
   try {
     await saveRows(
@@ -140,23 +117,9 @@ export async function saveTestimonials(items: HomeTestimonial[], demoTag: boolea
   if (await getDemo()) return { success: false, error: DEMO_OFF };
   const by = session.user.email ?? session.user.id;
 
-  if (!Array.isArray(items)) return { success: false, error: "Nothing to save." };
-  if (items.length > TESTIMONIAL_LIMITS.max) return { success: false, error: `You can show up to ${TESTIMONIAL_LIMITS.max} reviews.` };
-
-  // A half-filled card is an error the owner should see, not something to drop quietly.
-  for (let i = 0; i < items.length; i++) {
-    const t = items[i];
-    const name = String(t?.name ?? "").trim();
-    const role = String(t?.role ?? "").trim();
-    const comment = String(t?.comment ?? "").trim();
-    if (!name || !comment) return { success: false, error: `Review ${i + 1} needs a name and a comment, or remove it.` };
-    if (name.length > TESTIMONIAL_LIMITS.name) return { success: false, error: `Review ${i + 1}: the name is longer than ${TESTIMONIAL_LIMITS.name} characters.` };
-    if (role.length > TESTIMONIAL_LIMITS.role) return { success: false, error: `Review ${i + 1}: the line under the name is longer than ${TESTIMONIAL_LIMITS.role} characters.` };
-    if (comment.length > TESTIMONIAL_LIMITS.comment) return { success: false, error: `Review ${i + 1}: the comment is longer than ${TESTIMONIAL_LIMITS.comment} characters.` };
-    if ([name, role, comment].some((x) => LONG_DASH.test(x))) return { success: false, error: `Review ${i + 1}: ${LONG_DASH_MESSAGE}` };
-  }
-
-  const clean = cleanTestimonials(items);
+  const checked = checkTestimonials(items);
+  if (!checked.ok) return { success: false, error: checked.error };
+  const clean = checked.value;
   try {
     await saveRows(
       [
