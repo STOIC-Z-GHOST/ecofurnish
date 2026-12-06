@@ -1,5 +1,6 @@
 // Dummy data for the guest view of the dispatcher panel. Nothing here is a
-// real person, order or driver: the names are made up, the emails are on
+// real person, order or driver, and the map points are rough spots in public
+// areas of Addis Ababa (never a real customer's, driver's or owner's location): the names are made up, the emails are on
 // example.com, and the phone numbers are in a reserved-looking range. It
 // lives in memory only, so a reload puts everything back.
 import type {
@@ -96,7 +97,7 @@ function order(
 }
 
 export const DEMO_ORDERS: AssignableOrder[] = [
-  order("a1b2c3d4-demo-0001", "Hana Tesfaye", "Bole, near the airport road", "18500.00", "9.007368", "38.690230"),
+  order("a1b2c3d4-demo-0001", "Hana Tesfaye", "Bole, near the airport road", "18500.00", "8.995000", "38.785000"),
   order("e5f6a7b8-demo-0002", "Biniam Worku", "Gerji, behind the church", "7200.00", "9.0041", "38.8131"),
   order("c9d0e1f2-demo-0003", "Selamawit Desta", "Kazanchis, near the Nile Hotel", "26400.00", null, null),
 ];
@@ -121,8 +122,8 @@ export const DEMO_CLAIMS: PendingClaim[] = [
   {
     claimId: "demo-clm-1",
     claimType: "near_destination",
-    driverLat: "9.0075",
-    driverLng: "38.6911",
+    driverLat: "9.0108",
+    driverLng: "38.7620",
     distanceMeters: "180.0",
     pinEntered: null,
     pinMatched: null,

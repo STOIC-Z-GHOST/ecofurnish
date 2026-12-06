@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import "mapbox-gl/dist/mapbox-gl.css";
 import type { Map as MapboxMap, Marker as MapboxMarker } from "mapbox-gl";
 
@@ -8,6 +8,58 @@ import type { Map as MapboxMap, Marker as MapboxMarker } from "mapbox-gl";
 // to place a pin. Set NEXT_PUBLIC_MAPBOX_STYLE to use one of your own from
 // Mapbox Studio (for example mapbox://styles/yourname/abc123).
 const STYLE = process.env.NEXT_PUBLIC_MAPBOX_STYLE?.trim() || "mapbox://styles/mapbox/streets-v12";
+// Satellite photos with road names and place labels on top.
+const SATELLITE_STYLE = "mapbox://styles/mapbox/satellite-streets-v12";
+
+const BUILDINGS_LAYER = "eco-3d-buildings";
+const TERRAIN_SOURCE = "eco-terrain-dem";
+
+/**
+ * Turns the 3D look on or off for whatever style is showing: hills (terrain)
+ * and, on a style that carries building shapes, extruded buildings. A style
+ * without those sources just stays flat, so this never throws.
+ */
+function apply3D(map: MapboxMap, on: boolean) {
+  try {
+    if (on) {
+      if (!map.getSource(TERRAIN_SOURCE)) {
+        map.addSource(TERRAIN_SOURCE, {
+          type: "raster-dem",
+          url: "mapbox://mapbox.mapbox-terrain-dem-v1",
+          tileSize: 512,
+          maxzoom: 14,
+        });
+      }
+      map.setTerrain({ source: TERRAIN_SOURCE, exaggeration: 1.2 });
+      if (map.getSource("composite") && !map.getLayer(BUILDINGS_LAYER)) {
+        // Put the buildings under the labels so street names stay readable.
+        const labelLayer = map.getStyle()?.layers?.find((l) => l.type === "symbol" && l.layout?.["text-field"]);
+        map.addLayer(
+          {
+            id: BUILDINGS_LAYER,
+            source: "composite",
+            "source-layer": "building",
+            filter: ["==", "extrude", "true"],
+            type: "fill-extrusion",
+            minzoom: 15,
+            paint: {
+              "fill-extrusion-color": "#b9b4a8",
+              "fill-extrusion-height": ["interpolate", ["linear"], ["zoom"], 15, 0, 15.05, ["get", "height"]],
+              "fill-extrusion-base": ["interpolate", ["linear"], ["zoom"], 15, 0, 15.05, ["get", "min_height"]],
+              "fill-extrusion-opacity": 0.7,
+            },
+          },
+          labelLayer?.id
+        );
+      }
+    } else {
+      if (map.getLayer(BUILDINGS_LAYER)) map.removeLayer(BUILDINGS_LAYER);
+      map.setTerrain(null);
+    }
+  } catch {
+    // A custom style without the usual sources stays flat.
+  }
+}
 
 // If the map hasn't come up this long after opening, hand over to the backup map.
 const START_TIMEOUT_MS = 12_000;
@@ -37,6 +89,11 @@ export function DeliveryMapPickerMapbox({
   const mapRef = useRef<MapboxMap | null>(null);
   const markerRef = useRef<MapboxMarker | null>(null);
   const startAt = useRef({ lat, lng });
+  // What the two toggles say, and what is actually on the map right now.
+  const [view, setView] = useState({ satellite: false, tilt: false });
+  const viewRef = useRef(view);
+  const readyRef = useRef(false);
+  const styleRef = useRef(STYLE);
   const onChangeRef = useRef(onChange);
   const onFailRef = useRef(onFail);
   useEffect(() => {
@@ -89,7 +146,12 @@ export function DeliveryMapPickerMapbox({
         map.on("click", (e) => onChangeRef.current(e.lngLat.lat, e.lngLat.lng));
         map.on("load", () => {
           loaded = true;
+          readyRef.current = true;
           window.clearTimeout(timer);
+        });
+        // setStyle (the satellite switch) wipes terrain and extra layers, so put the 3D look back.
+        map.on("style.load", () => {
+          if (mapRef.current) apply3D(mapRef.current, viewRef.current.tilt);
         });
         // Before the first load, any error means the style or token was refused
         // or unreachable. After it, a missing tile is not worth abandoning the map for.
@@ -107,6 +169,7 @@ export function DeliveryMapPickerMapbox({
       map?.remove();
       mapRef.current = null;
       markerRef.current = null;
+      readyRef.current = false;
     };
     // Created once per opening. Moving the pin must not create another map (each one is a billed map load).
   }, [token]);
@@ -115,14 +178,51 @@ export function DeliveryMapPickerMapbox({
     markerRef.current?.setLngLat([lng, lat]);
   }, [lat, lng]);
 
+  // The toggles. Satellite swaps the style; 3D tilts the camera and adds hills and buildings.
+  useEffect(() => {
+    viewRef.current = view;
+    const map = mapRef.current;
+    if (!map || !readyRef.current) return;
+    const wanted = view.satellite ? SATELLITE_STYLE : STYLE;
+    if (wanted !== styleRef.current) {
+      styleRef.current = wanted;
+      // diff: false forces a full reload. By default Mapbox patches the old style into the new one
+      // and then never fires style.load, which would leave the map tilted but without hills or buildings.
+      map.setStyle(wanted, { diff: false, localFontFamily: undefined, localIdeographFontFamily: undefined }); // style.load then re-applies the 3D look
+    } else {
+      apply3D(map, view.tilt);
+    }
+    map.easeTo({ pitch: view.tilt ? 60 : 0, bearing: view.tilt ? -17 : 0, duration: 600 });
+  }, [view]);
+
+  const toggle =
+    "rounded-md border border-black/10 px-2.5 py-1 text-xs font-medium shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2";
   return (
-    <div className="h-64 w-full overflow-hidden rounded-lg border border-border/60">
+    <div className="relative h-64 w-full overflow-hidden rounded-lg border border-border/60">
       <div
         ref={box}
         className="h-full w-full"
         role="application"
         aria-label="Delivery location map. Click the map or drag the pin to set the delivery point."
       />
+      <div className="absolute right-2 top-2 z-10 flex gap-1">
+        <button
+          type="button"
+          aria-pressed={view.tilt}
+          onClick={() => setView((v) => ({ ...v, tilt: !v.tilt }))}
+          className={`${toggle} ${view.tilt ? "bg-[#1b2a22] text-white" : "bg-white text-[#1b2a22] hover:bg-neutral-100"}`}
+        >
+          3D
+        </button>
+        <button
+          type="button"
+          aria-pressed={view.satellite}
+          onClick={() => setView((v) => ({ ...v, satellite: !v.satellite }))}
+          className={`${toggle} ${view.satellite ? "bg-[#1b2a22] text-white" : "bg-white text-[#1b2a22] hover:bg-neutral-100"}`}
+        >
+          Satellite
+        </button>
+      </div>
     </div>
   );
 }
