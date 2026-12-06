@@ -12,25 +12,17 @@ const STYLE = process.env.NEXT_PUBLIC_MAPBOX_STYLE?.trim() || "mapbox://styles/m
 const SATELLITE_STYLE = "mapbox://styles/mapbox/satellite-streets-v12";
 
 const BUILDINGS_LAYER = "eco-3d-buildings";
-const TERRAIN_SOURCE = "eco-terrain-dem";
 
 /**
- * Turns the 3D look on or off for whatever style is showing: hills (terrain)
- * and, on a style that carries building shapes, extruded buildings. A style
- * without those sources just stays flat, so this never throws.
+ * Turns the extruded buildings on or off for whatever style is showing. A
+ * style without building shapes (satellite, or a custom one) just stays flat,
+ * so this never throws. There is deliberately no terrain: hills need an extra
+ * elevation download, satellite photos have to be draped over them, and for
+ * placing a delivery pin they add risk and nothing useful.
  */
 function apply3D(map: MapboxMap, on: boolean) {
   try {
     if (on) {
-      if (!map.getSource(TERRAIN_SOURCE)) {
-        map.addSource(TERRAIN_SOURCE, {
-          type: "raster-dem",
-          url: "mapbox://mapbox.mapbox-terrain-dem-v1",
-          tileSize: 512,
-          maxzoom: 14,
-        });
-      }
-      map.setTerrain({ source: TERRAIN_SOURCE, exaggeration: 1.2 });
       if (map.getSource("composite") && !map.getLayer(BUILDINGS_LAYER)) {
         // Put the buildings under the labels so street names stay readable.
         const labelLayer = map.getStyle()?.layers?.find((l) => l.type === "symbol" && l.layout?.["text-field"]);
@@ -52,9 +44,8 @@ function apply3D(map: MapboxMap, on: boolean) {
           labelLayer?.id
         );
       }
-    } else {
-      if (map.getLayer(BUILDINGS_LAYER)) map.removeLayer(BUILDINGS_LAYER);
-      map.setTerrain(null);
+    } else if (map.getLayer(BUILDINGS_LAYER)) {
+      map.removeLayer(BUILDINGS_LAYER);
     }
   } catch {
     // A custom style without the usual sources stays flat.
@@ -93,6 +84,9 @@ export function DeliveryMapPickerMapbox({
   const [view, setView] = useState({ satellite: false, tilt: false });
   const viewRef = useRef(view);
   const readyRef = useRef(false);
+  // The first thing Mapbox complained about after the map opened, shown on screen
+  // so a blank or dark map comes with a reason instead of a guess.
+  const [problem, setProblem] = useState<string | null>(null);
   const styleRef = useRef(STYLE);
   const onChangeRef = useRef(onChange);
   const onFailRef = useRef(onFail);
@@ -134,7 +128,6 @@ export function DeliveryMapPickerMapbox({
         const pin = document.createElement("div");
         pin.style.cssText =
           "width:20px;height:20px;border-radius:9999px;background:var(--primary,#33472e);border:3px solid white;box-shadow:0 1px 6px rgba(0,0,0,0.5);cursor:grab";
-        // occludedOpacity 1: by default Mapbox fades a marker to 20% when 3D hills are in front of it, which made the pin look missing.
         const marker = new mapboxgl.Marker({ element: pin, draggable: true, occludedOpacity: 1 })
           .setLngLat([startAt.current.lng, startAt.current.lat])
           .addTo(map);
@@ -150,13 +143,20 @@ export function DeliveryMapPickerMapbox({
           readyRef.current = true;
           window.clearTimeout(timer);
         });
-        // setStyle (the satellite switch) wipes terrain and extra layers, so put the 3D look back.
+        // setStyle (the satellite switch) wipes extra layers, so put the 3D look back.
         map.on("style.load", () => {
           if (mapRef.current) apply3D(mapRef.current, viewRef.current.tilt);
         });
         // Before the first load, any error means the style or token was refused
         // or unreachable. After it, a missing tile is not worth abandoning the map for.
-        map.on("error", giveUp);
+        map.on("error", (e) => {
+          if (!loaded) return giveUp();
+          const err = e.error as (Error & { status?: number }) | undefined;
+          const status = err?.status;
+          // A missing tile (404) at the edge of the coverage is normal. Anything else is worth saying.
+          if (status === 404 || err?.name === "AbortError") return;
+          setProblem((old) => old ?? (status ? `Mapbox answered ${status}` : err?.message || "a request failed"));
+        });
         timer = window.setTimeout(giveUp, START_TIMEOUT_MS);
       } catch {
         // No WebGL, a blocked script, a bad token: use the backup map.
@@ -189,7 +189,7 @@ export function DeliveryMapPickerMapbox({
       styleRef.current = wanted;
       // diff: false forces a full reload. By default Mapbox patches the old style into the new one
       // and then never fires style.load, which would leave the map tilted but without hills or buildings.
-      map.setStyle(wanted, { diff: false, localFontFamily: undefined, localIdeographFontFamily: undefined }); // style.load then re-applies the 3D look
+      map.setStyle(wanted, { diff: false } as Parameters<MapboxMap["setStyle"]>[1]); // style.load then re-applies the 3D look
     } else {
       apply3D(map, view.tilt);
     }
@@ -215,6 +215,17 @@ export function DeliveryMapPickerMapbox({
         role="application"
         aria-label="Delivery location map. Click the map or drag the pin to set the delivery point."
       />
+      {problem && (
+        <p
+          role="status"
+          className="absolute inset-x-2 bottom-8 z-10 rounded-md border border-amber-500/50 bg-amber-50 px-2 py-1 text-xs text-[#1b2a22] shadow-sm"
+        >
+          The map had a problem ({problem}). If the satellite photos or the streets look missing, this is why.{" "}
+          <button type="button" className="font-medium underline underline-offset-2" onClick={() => setProblem(null)}>
+            Dismiss
+          </button>
+        </p>
+      )}
       <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
         <button
           type="button"
