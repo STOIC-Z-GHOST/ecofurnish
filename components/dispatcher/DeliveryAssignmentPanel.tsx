@@ -67,10 +67,13 @@ export function DeliveryAssignmentPanel({
   orders: initialOrders,
   drivers: initialDrivers,
   activeDeliveries: initialActive,
+  demo = false,
 }: {
   orders: AssignableOrder[];
   drivers: ApprovedDriver[];
   activeDeliveries: ActiveDelivery[];
+  // The guest view: dummy rows, no address lookup, no server call, no email.
+  demo?: boolean;
 }) {
   const [orders, setOrders] = useState(initialOrders);
   const [drivers, setDrivers] = useState(initialDrivers);
@@ -93,6 +96,14 @@ export function DeliveryAssignmentPanel({
     setSelectedDriverId("");
     setPin(FALLBACK_CENTER);
     setPinSource("fallback");
+    if (demo) {
+      // Dummy orders carry their own position (or none), so there is no lookup to make.
+      if (order.customerLat && order.customerLng) {
+        setPin({ lat: Number(order.customerLat), lng: Number(order.customerLng) });
+        setPinSource("gps");
+      }
+      return;
+    }
     setGeoLoading(true);
     try {
       const result = await geocodeOrderAddress(order.id);
@@ -119,12 +130,14 @@ export function DeliveryAssignmentPanel({
 
     setSubmitting(true);
     try {
-      const result = await assignDriverToOrder({
-        orderId: order.id,
-        driverId: driver.id,
-        lat: pin.lat,
-        lng: pin.lng,
-      });
+      const result = demo
+        ? { magicToken: "sample-link", portalUrl: `${window.location.origin}/driver/sample-link` }
+        : await assignDriverToOrder({
+            orderId: order.id,
+            driverId: driver.id,
+            lat: pin.lat,
+            lng: pin.lng,
+          });
 
       setOrders((prev) => prev.filter((o) => o.id !== order.id));
       setDrivers((prev) => prev.filter((d) => d.id !== driver.id));
@@ -255,7 +268,9 @@ export function DeliveryAssignmentPanel({
               <DialogHeader>
                 <DialogTitle>Driver assigned</DialogTitle>
                 <DialogDescription>
-                  {`${successLink.driverName} was notified by email if they gave one. Here's their link either way, in case you need to send it yourself.`}
+                  {demo
+                    ? `Demo: ${successLink.driverName} was not emailed and nothing was saved. In the real panel the driver's own link appears here. This one is a sample and opens nothing.`
+                    : `${successLink.driverName} was notified by email if they gave one. Here's their link either way, in case you need to send it yourself.`}
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-2 rounded-lg border border-border/60 p-3">

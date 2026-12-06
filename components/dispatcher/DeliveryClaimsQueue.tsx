@@ -32,7 +32,14 @@ function formatDistance(meters: string | null) {
   return m < 1000 ? `${Math.round(m)} m away` : `${(m / 1000).toFixed(1)} km away`;
 }
 
-export function DeliveryClaimsQueue({ claims: initialClaims }: { claims: PendingClaim[] }) {
+export function DeliveryClaimsQueue({
+  claims: initialClaims,
+  demo = false,
+}: {
+  claims: PendingClaim[];
+  // The guest view: dummy rows, no server call, no email, nobody is flagged.
+  demo?: boolean;
+}) {
   const [claims, setClaims] = useState(initialClaims);
   const [action, setAction] = useState<ReviewAction | null>(null);
   const [note, setNote] = useState("");
@@ -50,16 +57,18 @@ export function DeliveryClaimsQueue({ claims: initialClaims }: { claims: Pending
     setPendingId(claim.claimId);
 
     try {
-      if (type === "approve") {
-        await approveClaim(claim.claimId, note);
-      } else {
-        await declineClaim(claim.claimId, note);
+      if (!demo) {
+        if (type === "approve") {
+          await approveClaim(claim.claimId, note);
+        } else {
+          await declineClaim(claim.claimId, note);
+        }
       }
       setClaims((prev) => prev.filter((c) => c.claimId !== claim.claimId));
       toast.success(
         type === "approve"
-          ? `Approved, order #${claim.orderId.slice(0, 8)} moved forward`
-          : `Declined, ${claim.driverName} was flagged`
+          ? `Approved, order #${claim.orderId.slice(0, 8)} moved forward${demo ? " (demo)" : ""}`
+          : `Declined, ${claim.driverName} was flagged${demo ? " (demo, nobody was really flagged)" : ""}`
       );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't update this claim");

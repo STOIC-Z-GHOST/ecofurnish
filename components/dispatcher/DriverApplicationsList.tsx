@@ -33,8 +33,11 @@ const STATUS_TABS = [
 
 export function DriverApplicationsList({
   applications: initialApplications,
+  demo = false,
 }: {
   applications: DriverApplication[];
+  // The guest view: dummy rows, no server call, no email.
+  demo?: boolean;
 }) {
   const [applications, setApplications] = useState(initialApplications);
   const [tab, setTab] = useState<(typeof STATUS_TABS)[number]["value"]>("pending");
@@ -62,10 +65,12 @@ export function DriverApplicationsList({
     setPendingId(application.id);
 
     try {
-      if (type === "approve") {
-        await approveDriverApplication(application.id, note);
-      } else {
-        await rejectDriverApplication(application.id, note);
+      if (!demo) {
+        if (type === "approve") {
+          await approveDriverApplication(application.id, note);
+        } else {
+          await rejectDriverApplication(application.id, note);
+        }
       }
       setApplications((prev) =>
         prev.map((a) =>
@@ -79,7 +84,9 @@ export function DriverApplicationsList({
             : a
         )
       );
-      toast.success(type === "approve" ? `${application.fullName} approved` : `${application.fullName} rejected`);
+      toast.success(
+        `${application.fullName} ${type === "approve" ? "approved" : "rejected"}${demo ? " (demo, nothing was sent or saved)" : ""}`
+      );
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Couldn't update this application");
     } finally {

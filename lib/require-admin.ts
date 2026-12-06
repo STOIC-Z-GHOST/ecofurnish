@@ -19,6 +19,7 @@ export type GuestFeature =
   | "guestInbox"
   | "guestBroadcast"
   | "guestDispatchers"
+  | "guestDispatcherPanel"
   | "guestTelegram"
   | "guestPages"
   | "guestHomepage"

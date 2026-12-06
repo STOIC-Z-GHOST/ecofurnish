@@ -1,8 +1,11 @@
 import { getPendingClaims } from "@/app/dispatcher/actions";
 import { DeliveryClaimsQueue } from "@/components/dispatcher/DeliveryClaimsQueue";
+import { requireDispatcherView } from "@/lib/require-dispatcher";
+import { DEMO_CLAIMS } from "@/lib/demo-dispatcher";
 
 export default async function DispatcherClaimsPage() {
-  const claims = await getPendingClaims();
+  const { isGuest } = await requireDispatcherView();
+  const claims = isGuest ? DEMO_CLAIMS : await getPendingClaims();
 
   return (
     <div>
@@ -11,7 +14,7 @@ export default async function DispatcherClaimsPage() {
         Drivers submit these as they go, approving advances the order and emails the customer;
         declining flags the driver (3 flags auto-blacklists them) and lets them resubmit.
       </p>
-      <DeliveryClaimsQueue claims={claims} />
+      <DeliveryClaimsQueue claims={claims} demo={isGuest} />
     </div>
   );
 }

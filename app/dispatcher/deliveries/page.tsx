@@ -4,13 +4,14 @@ import {
   getActiveDeliveries,
 } from "@/app/dispatcher/actions";
 import { DeliveryAssignmentPanel } from "@/components/dispatcher/DeliveryAssignmentPanel";
+import { requireDispatcherView } from "@/lib/require-dispatcher";
+import { DEMO_ACTIVE, DEMO_DRIVERS, DEMO_ORDERS } from "@/lib/demo-dispatcher";
 
 export default async function DispatcherDeliveriesPage() {
-  const [orders, drivers, activeDeliveries] = await Promise.all([
-    getAssignableOrders(),
-    getApprovedDrivers(),
-    getActiveDeliveries(),
-  ]);
+  const { isGuest } = await requireDispatcherView();
+  const [orders, drivers, activeDeliveries] = isGuest
+    ? [DEMO_ORDERS, DEMO_DRIVERS, DEMO_ACTIVE]
+    : await Promise.all([getAssignableOrders(), getApprovedDrivers(), getActiveDeliveries()]);
 
   return (
     <div>
@@ -19,7 +20,7 @@ export default async function DispatcherDeliveriesPage() {
         Assign an approved driver to an order that&apos;s packed and ready to go. The buyer gets
         their delivery PIN by email the moment you assign a driver.
       </p>
-      <DeliveryAssignmentPanel orders={orders} drivers={drivers} activeDeliveries={activeDeliveries} />
+      <DeliveryAssignmentPanel orders={orders} drivers={drivers} activeDeliveries={activeDeliveries} demo={isGuest} />
     </div>
   );
 }

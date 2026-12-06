@@ -1,8 +1,11 @@
 import { getDriverApplications } from "@/app/dispatcher/actions";
+import { requireDispatcherView } from "@/lib/require-dispatcher";
+import { DEMO_APPLICATIONS } from "@/lib/demo-dispatcher";
 import { DriverApplicationsList } from "@/components/dispatcher/DriverApplicationsList";
 
 export default async function DispatcherApplicationsPage() {
-  const applications = await getDriverApplications();
+  const { isGuest } = await requireDispatcherView();
+  const applications = isGuest ? DEMO_APPLICATIONS : await getDriverApplications();
 
   return (
     <div>
@@ -14,7 +17,7 @@ export default async function DispatcherApplicationsPage() {
         </a>
         . Approving or rejecting notifies the applicant by email, if they gave one.
       </p>
-      <DriverApplicationsList applications={applications} />
+      <DriverApplicationsList applications={applications} demo={isGuest} />
     </div>
   );
 }

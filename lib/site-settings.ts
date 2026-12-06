@@ -150,6 +150,14 @@ export const SETTING_DEFS = [
     default: true,
   },
   {
+    key: "guestDispatcherPanel",
+    group: "Guest settings",
+    label: "Dispatcher panel",
+    description:
+      "Open the dispatcher panel (driver applications, deliveries with the map, delivery claims) filled with dummy data. Nothing real is shown or changed.",
+    default: true,
+  },
+  {
     key: "guestSettings",
     group: "Guest settings",
     label: "Settings",
