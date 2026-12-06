@@ -134,7 +134,8 @@ export function DeliveryMapPickerMapbox({
         const pin = document.createElement("div");
         pin.style.cssText =
           "width:20px;height:20px;border-radius:9999px;background:var(--primary,#33472e);border:3px solid white;box-shadow:0 1px 6px rgba(0,0,0,0.5);cursor:grab";
-        const marker = new mapboxgl.Marker({ element: pin, draggable: true })
+        // occludedOpacity 1: by default Mapbox fades a marker to 20% when 3D hills are in front of it, which made the pin look missing.
+        const marker = new mapboxgl.Marker({ element: pin, draggable: true, occludedOpacity: 1 })
           .setLngLat([startAt.current.lng, startAt.current.lat])
           .addTo(map);
         markerRef.current = marker;
@@ -192,11 +193,20 @@ export function DeliveryMapPickerMapbox({
     } else {
       apply3D(map, view.tilt);
     }
-    map.easeTo({ pitch: view.tilt ? 60 : 0, bearing: view.tilt ? -17 : 0, duration: 600 });
+    // Re-centre on the pin so a tilt or a style swap never leaves it off to the side.
+    const at = markerRef.current?.getLngLat();
+    map.easeTo({
+      ...(at ? { center: at } : {}),
+      pitch: view.tilt ? 60 : 0,
+      bearing: view.tilt ? -17 : 0,
+      duration: 600,
+    });
   }, [view]);
 
-  const toggle =
-    "rounded-md border border-black/10 px-2.5 py-1 text-xs font-medium shadow-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2";
+  const on = "bg-[#1b2a22] text-white";
+  const off = "bg-white text-[#1b2a22] hover:bg-neutral-100";
+  const btn =
+    "px-2.5 py-1 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2";
   return (
     <div className="relative h-64 w-full overflow-hidden rounded-lg border border-border/60">
       <div
@@ -205,23 +215,34 @@ export function DeliveryMapPickerMapbox({
         role="application"
         aria-label="Delivery location map. Click the map or drag the pin to set the delivery point."
       />
-      <div className="absolute right-2 top-2 z-10 flex gap-1">
+      <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
         <button
           type="button"
           aria-pressed={view.tilt}
           onClick={() => setView((v) => ({ ...v, tilt: !v.tilt }))}
-          className={`${toggle} ${view.tilt ? "bg-[#1b2a22] text-white" : "bg-white text-[#1b2a22] hover:bg-neutral-100"}`}
+          className={`${btn} rounded-md border border-black/10 shadow-sm ${view.tilt ? on : off}`}
         >
           3D
         </button>
-        <button
-          type="button"
-          aria-pressed={view.satellite}
-          onClick={() => setView((v) => ({ ...v, satellite: !v.satellite }))}
-          className={`${toggle} ${view.satellite ? "bg-[#1b2a22] text-white" : "bg-white text-[#1b2a22] hover:bg-neutral-100"}`}
-        >
-          Satellite
-        </button>
+        {/* Streets and Satellite are two views of the same map, so they are one switch. */}
+        <div role="group" aria-label="Map view" className="flex overflow-hidden rounded-md border border-black/10 shadow-sm">
+          <button
+            type="button"
+            aria-pressed={!view.satellite}
+            onClick={() => setView((v) => ({ ...v, satellite: false }))}
+            className={`${btn} ${view.satellite ? off : on}`}
+          >
+            Streets
+          </button>
+          <button
+            type="button"
+            aria-pressed={view.satellite}
+            onClick={() => setView((v) => ({ ...v, satellite: true }))}
+            className={`${btn} ${view.satellite ? on : off}`}
+          >
+            Satellite
+          </button>
+        </div>
       </div>
     </div>
   );
