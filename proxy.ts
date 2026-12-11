@@ -34,7 +34,7 @@ function hasSessionCookie(request: NextRequest) {
   return SESSION_COOKIE_NAMES.some((name) => Boolean(request.cookies.get(name)?.value));
 }
 
-export function middleware(request: NextRequest) {
+export function proxy(request: NextRequest) {
   // First line of defence for /admin: a visitor with no session cookie at
   // all gets a genuine 404 straight from here, before Next.js renders (or
   // sends) anything from the admin section. Rewriting to a path that doesn't

@@ -39,14 +39,20 @@ export function DeliveryMapPickerMapTiler({
       loadLibrary: async () => (await import("maplibre-gl")).default as unknown as GLLib,
       streetsStyle: styleUrl(STREETS_ID, mapKey),
       satelliteStyle: styleUrl(SATELLITE_ID, mapKey),
-      // MapTiler's vector maps use the OpenMapTiles layout: a "building" layer with render_height.
-      buildings: {
-        source: "openmaptiles",
-        sourceLayer: "building",
-        minzoom: 14,
-        height: ["coalesce", ["get", "render_height"], 0],
-        base: ["coalesce", ["get", "render_min_height"], 0],
-      },
+      // 3D is real terrain on satellite and it is OFF unless NEXT_PUBLIC_MAP_3D=terrain is set at
+      // build time. It was never seen drawing on a real graphics card, and in a software renderer
+      // plain MapLibre drew a blank map at Addis Ababa's height (about 2,300 m), so it is opt-in
+      // until someone has looked at it on a real device. MapTiler's terrain-rgb-v2 tiles come
+      // with the same key and are only requested when the 3D button is pressed on satellite.
+      terrain:
+        process.env.NEXT_PUBLIC_MAP_3D === "terrain"
+          ? {
+              url: `https://api.maptiler.com/tiles/terrain-rgb-v2/tiles.json?key=${encodeURIComponent(mapKey)}`,
+              tileSize: 512,
+              maxzoom: 14,
+              exaggeration: 1.5,
+            }
+          : undefined,
       corner: (
         <a
           href="https://www.maptiler.com/"

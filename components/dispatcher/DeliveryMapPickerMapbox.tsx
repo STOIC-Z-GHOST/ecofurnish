@@ -35,14 +35,7 @@ export function DeliveryMapPickerMapbox({
       },
       streetsStyle: STYLE,
       satelliteStyle: SATELLITE_STYLE,
-      buildings: {
-        source: "composite",
-        sourceLayer: "building",
-        filter: ["==", "extrude", "true"],
-        minzoom: 15,
-        height: ["interpolate", ["linear"], ["zoom"], 15, 0, 15.05, ["get", "height"]],
-        base: ["interpolate", ["linear"], ["zoom"], 15, 0, 15.05, ["get", "min_height"]],
-      },
+      // No terrain here, so no 3D button on the Mapbox map.
     }),
     [token]
   );

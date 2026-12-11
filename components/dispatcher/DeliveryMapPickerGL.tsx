@@ -3,8 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 
 // One delivery pin picker for any map library in the Mapbox GL JS family. Mapbox GL JS and MapLibre GL JS
-// share this part of their API, so the provider-specific bits (which library, which map styles, how
-// buildings are named in that provider's data, any logo its terms require) are passed in as a
+// share this part of their API, so the provider-specific bits (which library, which map styles, where
+// the elevation tiles for the 3D view are, any logo its terms require) are passed in as a
 // GLProvider. The two thin wrappers next to this file build those.
 
 export interface GLPoint {
@@ -29,10 +29,8 @@ export interface GLMap {
   setStyle(style: string, options?: { diff?: boolean }): unknown;
   easeTo(options: Record<string, unknown>): unknown;
   getSource(id: string): unknown;
-  getLayer(id: string): unknown;
-  getStyle(): { layers?: { id: string; type: string; layout?: Record<string, unknown> }[] } | undefined;
-  addLayer(layer: Record<string, unknown>, before?: string): unknown;
-  removeLayer(id: string): unknown;
+  addSource(id: string, source: Record<string, unknown>): unknown;
+  setTerrain(options: { source: string; exaggeration?: number } | null): unknown;
 }
 export interface GLLib {
   Map: new (options: Record<string, unknown>) => GLMap;
@@ -47,57 +45,41 @@ export interface GLProvider {
   streetsStyle: string;
   /** Satellite photos with road names and place labels on top. */
   satelliteStyle: string;
-  /** How this provider's vector data names the building shapes (for the 3D view). */
-  buildings: {
-    source: string;
-    sourceLayer: string;
-    filter?: unknown[];
-    minzoom: number;
-    height: unknown;
-    base: unknown;
+  /**
+   * Real elevation for the 3D view, which exists on satellite only. Leave it out and the
+   * 3D button is not shown. Buildings stay flat photos: terrain is the ground, not the roofs.
+   */
+  terrain?: {
+    /** TileJSON address of the provider's elevation tiles (RGB-encoded, Mapbox style). */
+    url: string;
+    tileSize: number;
+    maxzoom: number;
+    /** 1 is true to scale; a little more makes gentle slopes readable from the air. */
+    exaggeration: number;
   };
   /** Anything the provider's terms require on the map, such as a logo link. */
   corner?: React.ReactNode;
 }
 
-const BUILDINGS_LAYER = "eco-3d-buildings";
+const TERRAIN_SOURCE = "eco-terrain";
 
 /**
- * Turns the extruded buildings on or off for whatever style is showing. A
- * style without building shapes (satellite, or a custom one) just stays flat,
- * so this never throws. There is deliberately no terrain: hills need an extra
- * elevation download, satellite photos have to be draped over them, and for
- * placing a delivery pin they add risk and nothing useful.
+ * Turns real terrain on or off for whatever style is showing. The elevation tiles are only
+ * requested while it is on, so streets never pay for them. If the provider has none, or the
+ * style cannot take terrain, this does nothing and never throws: the map just stays flat.
  */
-function apply3D(map: GLMap, on: boolean, b: GLProvider["buildings"]) {
+function applyTerrain(map: GLMap, on: boolean, t: GLProvider["terrain"]) {
   try {
-    if (on) {
-      if (map.getSource(b.source) && !map.getLayer(BUILDINGS_LAYER)) {
-        // Put the buildings under the labels so street names stay readable.
-        const labelLayer = map.getStyle()?.layers?.find((l) => l.type === "symbol" && l.layout?.["text-field"]);
-        map.addLayer(
-          {
-            id: BUILDINGS_LAYER,
-            source: b.source,
-            "source-layer": b.sourceLayer,
-            ...(b.filter ? { filter: b.filter } : {}),
-            type: "fill-extrusion",
-            minzoom: b.minzoom,
-            paint: {
-              "fill-extrusion-color": "#b9b4a8",
-              "fill-extrusion-height": b.height,
-              "fill-extrusion-base": b.base,
-              "fill-extrusion-opacity": 0.7,
-            },
-          },
-          labelLayer?.id
-        );
+    if (on && t) {
+      if (!map.getSource(TERRAIN_SOURCE)) {
+        map.addSource(TERRAIN_SOURCE, { type: "raster-dem", url: t.url, tileSize: t.tileSize, maxzoom: t.maxzoom });
       }
-    } else if (map.getLayer(BUILDINGS_LAYER)) {
-      map.removeLayer(BUILDINGS_LAYER);
+      map.setTerrain({ source: TERRAIN_SOURCE, exaggeration: t.exaggeration });
+    } else {
+      map.setTerrain(null);
     }
   } catch {
-    // A custom style without the usual sources stays flat.
+    // A custom style that cannot take terrain stays flat.
   }
 }
 
@@ -131,7 +113,7 @@ export function DeliveryMapPickerGL({
   const mapRef = useRef<GLMap | null>(null);
   const markerRef = useRef<GLMarker | null>(null);
   const startAt = useRef({ lat, lng });
-  // What the two toggles say, and what is actually on the map right now.
+  // What the two toggles say. "tilt" is the 3D button, which only exists on satellite.
   const [view, setView] = useState({ satellite: false, tilt: false });
   const viewRef = useRef(view);
   const readyRef = useRef(false);
@@ -194,10 +176,11 @@ export function DeliveryMapPickerGL({
           readyRef.current = true;
           window.clearTimeout(timer);
         });
-        // setStyle (the satellite switch) wipes extra layers, so put the 3D look back.
+        // setStyle (the satellite switch) wipes extra sources, so put the terrain back if 3D is on.
         map.on("style.load", () => {
           styleLoaded = true;
-          if (mapRef.current) apply3D(mapRef.current, viewRef.current.tilt, provider.buildings);
+          const v = viewRef.current;
+          if (mapRef.current) applyTerrain(mapRef.current, v.satellite && v.tilt, provider.terrain);
         });
         // An error before the style has even loaded means the style or key was refused or
         // unreachable: nothing to draw, so hand over to the backup map. After that, a
@@ -232,26 +215,30 @@ export function DeliveryMapPickerGL({
     markerRef.current?.setLngLat([lng, lat]);
   }, [lat, lng]);
 
-  // The toggles. Satellite swaps the style; 3D tilts the camera and raises the buildings.
+  // The toggles. Satellite swaps the style; 3D (satellite only) tilts the camera over real terrain.
   useEffect(() => {
     viewRef.current = view;
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
+    const threeD = view.satellite && view.tilt && !!provider.terrain;
     const wanted = view.satellite ? provider.satelliteStyle : provider.streetsStyle;
     if (wanted !== styleRef.current) {
       styleRef.current = wanted;
+      // Terrain off first. Swapping the whole style while terrain is still on makes MapLibre's
+      // renderer throw and leaves the new map broken (seen in testing).
+      applyTerrain(map, false, provider.terrain);
       // diff: false forces a full reload. By default the old style is patched into the new one
-      // and style.load never fires, which would leave the map tilted but without its buildings.
-      map.setStyle(wanted, { diff: false }); // style.load then re-applies the 3D look
+      // and style.load never fires, which would leave the map tilted but without its terrain.
+      map.setStyle(wanted, { diff: false }); // style.load then re-applies the terrain
     } else {
-      apply3D(map, view.tilt, provider.buildings);
+      applyTerrain(map, threeD, provider.terrain);
     }
     // Re-centre on the pin so a tilt or a style swap never leaves it off to the side.
     const at = markerRef.current?.getLngLat();
     map.easeTo({
       ...(at ? { center: at } : {}),
-      pitch: view.tilt ? 60 : 0,
-      bearing: view.tilt ? -17 : 0,
+      pitch: threeD ? 60 : 0,
+      bearing: threeD ? -17 : 0,
       duration: 600,
     });
   }, [view, provider]);
@@ -280,20 +267,24 @@ export function DeliveryMapPickerGL({
         </p>
       )}
       <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
-        <button
-          type="button"
-          aria-pressed={view.tilt}
-          onClick={() => setView((v) => ({ ...v, tilt: !v.tilt }))}
-          className={`${btn} rounded-md border border-black/10 shadow-sm ${view.tilt ? on : off}`}
-        >
-          3D
-        </button>
+        {/* 3D is real terrain, which only makes sense under satellite photos. */}
+        {view.satellite && provider.terrain && (
+          <button
+            type="button"
+            aria-pressed={view.tilt}
+            title="Tilt the map over real terrain. Hills show; buildings stay flat."
+            onClick={() => setView((v) => ({ ...v, tilt: !v.tilt }))}
+            className={`${btn} rounded-md border border-black/10 shadow-sm ${view.tilt ? on : off}`}
+          >
+            3D
+          </button>
+        )}
         {/* Streets and Satellite are two views of the same map, so they are one switch. */}
         <div role="group" aria-label="Map view" className="flex overflow-hidden rounded-md border border-black/10 shadow-sm">
           <button
             type="button"
             aria-pressed={!view.satellite}
-            onClick={() => setView((v) => ({ ...v, satellite: false }))}
+            onClick={() => setView({ satellite: false, tilt: false })}
             className={`${btn} ${view.satellite ? off : on}`}
           >
             Streets
