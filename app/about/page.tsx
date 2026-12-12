@@ -1,7 +1,6 @@
 import Link from "next/link";
 import { Leaf, Recycle, Users } from "lucide-react";
 import { siteConfig } from "@/config/site";
-import { APP_VERSION } from "@/lib/version";
 import { getSitePage, parseAboutContent } from "@/lib/site-pages";
 import { getSiteSettings } from "@/lib/site-settings";
 
@@ -102,7 +101,6 @@ export default async function AboutPage() {
         >
           {siteConfig.developer.name}
         </a>
-        . v{APP_VERSION}
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 {
   "name": "eco-furnish",
+  "version": "25.0.0",
   "private": true,
   "browserslist": [
     "last 2 years",

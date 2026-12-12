@@ -1,7 +1,6 @@
 import { requireAdminShell, type GuestFeature } from "@/lib/require-admin";
 import { getRealSiteSettings } from "@/lib/site-settings";
 import { SandboxBanner } from "@/components/admin/sandbox/SandboxBanner";
-import { APP_VERSION } from "@/lib/version";
 import { AutoRefresh } from "@/components/AutoRefresh";
 import { GlowNav, type GlowNavLink } from "@/components/GlowNav";
 
@@ -74,7 +73,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AutoRefresh />
       <div className="mb-8 border-b border-border/60 pb-4">
         <h1 className="mb-3 text-xl font-bold tracking-tight">
-          Admin <span className="align-middle text-xs font-normal text-muted-foreground">v{APP_VERSION}</span>
+          Admin 
         </h1>
         <GlowNav links={links} />
       </div>
