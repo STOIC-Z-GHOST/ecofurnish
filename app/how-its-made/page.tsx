@@ -1,13 +1,7 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Unbounded } from "next/font/google";
 import { getSiteSettings } from "@/lib/site-settings";
-import styles from "./case-study.module.css";
-
-// The heading font for this page only. Loading it here, not in the root
-// layout, means no other page pays for it.
-const display = Unbounded({ subsets: ["latin"], variable: "--font-display", display: "swap" });
 
 export const metadata: Metadata = {
   title: "How it's made",
@@ -103,25 +97,23 @@ const STACK = [
 
 function Row({
   label,
-  tone,
+  highlight,
   first,
   children,
 }: {
   label: string;
-  tone: "wood" | "woodDark" | "plastic";
+  highlight?: boolean;
   first?: boolean;
   children: React.ReactNode;
 }) {
-  const toneClass = tone === "plastic" ? styles.panel : styles[tone];
   return (
     <div
-      className={`relative grid gap-3 px-5 py-6 sm:grid-cols-[9.5rem_1fr] sm:gap-8 sm:px-8 ${toneClass} ${first ? "" : styles.seam}`}
+      className={`grid gap-2 px-5 py-5 sm:grid-cols-[9.5rem_1fr] sm:gap-8 sm:px-7 ${
+        first ? "" : "border-t border-border/60"
+      } ${highlight ? "bg-accent/60" : ""}`}
     >
-      {tone === "plastic" && (
-        <span aria-hidden="true" className={`${styles.plastic} absolute inset-y-0 left-0 w-3 sm:w-4`} />
-      )}
-      <h3 className="self-start">
-        <span className={styles.stamp}>{label}</span>
+      <h3 className="self-start font-sans text-xs font-semibold uppercase tracking-widest text-primary">
+        {label}
       </h3>
       <div>{children}</div>
     </div>
@@ -134,26 +126,26 @@ export default async function HowItsMadePage() {
   if (!settings.howItsMade) notFound();
 
   return (
-    <div className={`${display.variable} ${styles.sheet}`}>
-      <div className="mx-auto max-w-3xl px-4 py-12 sm:py-20">
-        <header className="border-[3px] border-[#0f1311]">
-          <div className={`${styles.plastic} flex h-24 items-end px-6 pb-4 sm:h-28 sm:px-10`}>
-            <span className={`${styles.stamp} ${styles.stampOnPlastic}`}>Conceptual shop, built in 3 months</span>
-          </div>
-          <div className={`${styles.panel} px-6 py-8 sm:px-10 sm:py-10`}>
-            <h1 className={`${styles.display} text-[clamp(1.8rem,5.4vw,3.2rem)] font-bold text-[#f4f1ea]`}>
-              The making of EcoFurnish
-            </h1>
-            <p className="mt-5 max-w-xl text-base leading-7 text-[#d6d3c9] sm:text-lg sm:leading-8">
-              A furniture shop for Addis Ababa. Below are the three jobs that took me the most thought, and
-              what went wrong inside each of them.
-            </p>
-          </div>
-        </header>
+    <div>
+      <section className="border-b border-border/60 bg-muted/30">
+        <div className="container mx-auto max-w-3xl px-4 py-16 text-center sm:py-20">
+          <span className="inline-flex items-center gap-2 rounded-full bg-primary/10 px-4 py-2 text-sm font-medium text-primary">
+            Conceptual shop, built in 3 months
+          </span>
+          <h1 className="mt-6 text-4xl font-extrabold tracking-tight sm:text-5xl">
+            The making of EcoFurnish
+          </h1>
+          <p className="mx-auto mt-6 max-w-xl text-lg text-muted-foreground">
+            A furniture shop for Addis Ababa. Below are the three jobs that took me the most thought, and
+            what went wrong inside each of them.
+          </p>
+        </div>
+      </section>
 
-        <section className="mt-14">
-          <h2 className={`${styles.display} text-2xl font-bold sm:text-3xl`}>One order, start to finish</h2>
-          <div className={`${styles.rule} mt-6 space-y-5 pl-5 text-base leading-8 sm:pl-7 sm:text-lg sm:leading-9`}>
+      <div className="container mx-auto max-w-3xl px-4 py-14 sm:py-16">
+        <section>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">One order, start to finish</h2>
+          <div className="mt-5 space-y-5 border-l-2 border-primary/30 pl-5 text-base leading-8 text-foreground/90 sm:pl-7">
             <p>
               When a customer pays, Chapa sends their browser back to my shop. I do not treat that as proof.
               The customer can close the tab before it happens, or type the address by hand. So my server asks
@@ -176,8 +168,8 @@ export default async function HowItsMadePage() {
         </section>
 
         <section className="mt-14">
-          <h2 className={`${styles.display} text-2xl font-bold sm:text-3xl`}>The day nothing changed</h2>
-          <div className={`${styles.rule} mt-6 space-y-5 pl-5 text-base leading-8 sm:pl-7 sm:text-lg sm:leading-9`}>
+          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">The day nothing changed</h2>
+          <div className="mt-5 space-y-5 border-l-2 border-primary/30 pl-5 text-base leading-8 text-foreground/90 sm:pl-7">
             <p>
               Not every mistake in this project was clever. One of them had me staring at code with nothing
               wrong in it. I would change something, push it, refresh the site, and see exactly what I saw
@@ -199,46 +191,53 @@ export default async function HowItsMadePage() {
         </section>
 
         {FILES.map((file) => (
-          <article key={file.number} className="mt-16">
+          <article key={file.number} className="mt-14">
             <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-              <span className={styles.stamp}>File {file.number}</span>
-              <h2 className={`${styles.display} text-xl font-bold sm:text-2xl`}>{file.title}</h2>
+              <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
+                File {file.number}
+              </span>
+              <h2 className="text-xl font-bold tracking-tight sm:text-2xl">{file.title}</h2>
             </div>
 
-            <div className="mt-5 border-[3px] border-[#0f1311]">
-              <Row label="The problem" tone="wood" first>
+            <div className="mt-5 overflow-hidden rounded-2xl border border-border bg-card text-card-foreground">
+              <Row label="The problem" first>
                 <p className="text-base leading-7">{file.problem}</p>
               </Row>
-              <Row label="What I decided" tone="wood">
+              <Row label="What I decided">
                 <p className="text-base leading-7">{file.decision}</p>
               </Row>
-              <Row label="What went wrong" tone="woodDark">
+              <Row label="What went wrong">
                 <p className="text-base leading-7">{file.mistake}</p>
               </Row>
-              <Row label="The result" tone="plastic">
-                <p className={`${styles.bigNumber} text-[clamp(2rem,7vw,3.2rem)]`}>{file.result.figure}</p>
+              <Row label="The result" highlight>
+                <p className="font-heading text-[clamp(2rem,7vw,3rem)] font-bold leading-none tracking-tight text-primary">
+                  {file.result.figure}
+                </p>
                 <p className="mt-4 text-base leading-7">{file.result.text}</p>
-                <p className="mt-4 text-sm leading-6 text-[#bdbab0]">{file.result.note}</p>
+                <p className="mt-4 text-sm leading-6 text-muted-foreground">{file.result.note}</p>
               </Row>
             </div>
           </article>
         ))}
 
-        <section className="mt-16">
-          <h2 className={`${styles.display} text-xl font-bold sm:text-2xl`}>Where I borrowed from</h2>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-[#d6d3c9]">
+        <section className="mt-14">
+          <h2 className="text-xl font-bold tracking-tight sm:text-2xl">Where I borrowed from</h2>
+          <p className="mt-4 max-w-2xl text-base leading-7 text-muted-foreground">
             Some parts of the shop follow patterns from two apps I looked at, Amazon and Bitget. These are the
             parts, and what each one is for.
           </p>
           <div className="mt-6 space-y-6">
             {BORROWED.map((source) => (
-              <div key={source.from} className="border-2 border-[#efece4]/25">
-                <div className={`${styles.panel} px-5 pt-5 sm:px-8`}>
-                  <span className={styles.stamp}>{source.from}</span>
-                </div>
-                <ul className={`${styles.panel} space-y-4 px-5 pb-6 pt-4 sm:px-8`}>
+              <div key={source.from} className="rounded-2xl border border-border bg-card p-5 sm:p-7">
+                <span className="rounded-full bg-primary/10 px-3 py-1 text-xs font-semibold uppercase tracking-widest text-primary">
+                  {source.from}
+                </span>
+                <ul className="mt-4 space-y-4">
                   {source.items.map((item) => (
-                    <li key={item} className={`${styles.rule} pl-4 text-base leading-7`}>
+                    <li
+                      key={item}
+                      className="border-l-2 border-primary/30 pl-4 text-base leading-7 text-foreground/90"
+                    >
                       {item}
                     </li>
                   ))}
@@ -248,34 +247,32 @@ export default async function HowItsMadePage() {
           </div>
         </section>
 
-        <section className="mt-16">
-          <h2 className={`${styles.display} text-xl font-bold sm:text-2xl`}>What it runs on</h2>
-          <ul className="mt-5 border-2 border-[#efece4]/25">
-            {STACK.map((item, i) => (
+        <section className="mt-14">
+          <h2 className="text-xl font-bold tracking-tight sm:text-2xl">What it runs on</h2>
+          <ul className="mt-5 divide-y divide-border/60 overflow-hidden rounded-2xl border border-border bg-card">
+            {STACK.map((item) => (
               <li
                 key={item.name}
-                className={`flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-baseline sm:justify-between ${
-                  i === 0 ? "" : "border-t-2 border-[#efece4]/25"
-                }`}
+                className="flex flex-col gap-1 px-5 py-4 sm:flex-row sm:items-baseline sm:justify-between"
               >
                 <span className="font-semibold">{item.name}</span>
-                <span className="text-sm text-[#bdbab0]">{item.note}</span>
+                <span className="text-sm text-muted-foreground">{item.note}</span>
               </li>
             ))}
           </ul>
         </section>
 
-        <p className="mt-12 text-sm leading-6 text-[#bdbab0]">
+        <p className="mt-12 text-sm leading-6 text-muted-foreground">
           For anyone who wants to see how the shop was put together.{" "}
           {settings.aboutMaker && (
             <>
-              <Link href="/about-the-maker" className="font-medium text-[#f0845a] underline underline-offset-4">
+              <Link href="/about-the-maker" className="font-medium text-primary underline underline-offset-4">
                 About the maker
               </Link>
               {" or "}
             </>
           )}
-          <Link href="/" className="font-medium text-[#f0845a] underline underline-offset-4">
+          <Link href="/" className="font-medium text-primary underline underline-offset-4">
             back to the store
           </Link>
         </p>
