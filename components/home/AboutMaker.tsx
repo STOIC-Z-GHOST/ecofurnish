@@ -9,7 +9,7 @@ export default function AboutMaker({ showHowItsMade = true }: { showHowItsMade?:
       </h1>
 
       <p className="mt-8 font-heading text-xl leading-9 text-foreground sm:text-2xl sm:leading-10">
-        Hi, I&apos;m Nahom. I started EcoFurnish because I wanted to stop good wood from
+        Hi, I&apos;m NF. I started EcoFurnish because I wanted to stop good wood from
         going to waste, and to show what a modern, sustainable furniture store could look
         like online.
       </p>

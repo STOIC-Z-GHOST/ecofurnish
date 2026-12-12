@@ -29,7 +29,7 @@ export const siteConfig = {
   // developer's. 
   developer: {
     name: "NF",
-    github: "https://github.com/Nahom-F",
+    github: "https://github.com/STOIC-Z-GHOST",
   },
 } as const;
 export const HERO_IMAGE = {
