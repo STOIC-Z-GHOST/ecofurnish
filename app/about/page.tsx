@@ -101,6 +101,7 @@ export default async function AboutPage() {
         >
           {siteConfig.developer.name}
         </a>
+        .
       </div>
     </div>
   );

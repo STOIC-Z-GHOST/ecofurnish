@@ -73,7 +73,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <AutoRefresh />
       <div className="mb-8 border-b border-border/60 pb-4">
         <h1 className="mb-3 text-xl font-bold tracking-tight">
-          Admin 
+          Admin
         </h1>
         <GlowNav links={links} />
       </div>

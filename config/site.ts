@@ -28,7 +28,7 @@ export const siteConfig = {
   // is EcoFurnish's own (storefront) social presence, not the
   // developer's. 
   developer: {
-    name: "NF",
+    name: "Nigat",
     github: "https://github.com/STOIC-Z-GHOST",
   },
 } as const;
