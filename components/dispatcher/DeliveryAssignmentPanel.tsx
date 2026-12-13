@@ -1,5 +1,6 @@
 "use client";
 
+import { choosePinStart, FAR_APART_KM, type PinCandidates, type PinSource } from "@/lib/pin-start";
 import { useState } from "react";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
@@ -82,7 +83,11 @@ export function DeliveryAssignmentPanel({
   const [assignTarget, setAssignTarget] = useState<AssignableOrder | null>(null);
   const [geoLoading, setGeoLoading] = useState(false);
   const [pin, setPin] = useState(FALLBACK_CENTER);
-  const [pinSource, setPinSource] = useState<"gps" | "geocoded" | "fallback">("fallback");
+  const [pinSource, setPinSource] = useState<PinSource>("fallback");
+  // Where the buyer's device and the typed address each point on the map, so the dispatcher can
+  // jump between them when they disagree.
+  const [candidates, setCandidates] = useState<PinCandidates | null>(null);
+  const [apartKm, setApartKm] = useState<number | null>(null);
   const [selectedDriverId, setSelectedDriverId] = useState("");
   const [submitting, setSubmitting] = useState(false);
   // Set once assignment succeeds — swaps the dialog into a "here's the
@@ -96,6 +101,8 @@ export function DeliveryAssignmentPanel({
     setSelectedDriverId("");
     setPin(FALLBACK_CENTER);
     setPinSource("fallback");
+    setCandidates(null);
+    setApartKm(null);
     if (demo) {
       // Dummy orders carry their own position (or none), so there is no lookup to make.
       if (order.customerLat && order.customerLng) {
@@ -106,14 +113,12 @@ export function DeliveryAssignmentPanel({
     }
     setGeoLoading(true);
     try {
-      const result = await geocodeOrderAddress(order.id);
-      if (result) {
-        setPin({ lat: result.lat, lng: result.lng });
-        setPinSource(result.source);
-      } else {
-        setPin(FALLBACK_CENTER);
-        setPinSource("fallback");
-      }
+      const found = await geocodeOrderAddress(order.id);
+      const start = choosePinStart(found, FALLBACK_CENTER);
+      setCandidates(found);
+      setPin(start.pin);
+      setPinSource(start.source);
+      setApartKm(start.apartKm);
     } catch {
       setPin(FALLBACK_CENTER);
       setPinSource("fallback");
@@ -334,13 +339,49 @@ export function DeliveryAssignmentPanel({
                     <p className="text-xs text-muted-foreground">
                       {`Drag the pin (or click the map) to correct it, this starting point ${
                         pinSource === "gps"
-                          ? "came from the buyer's own device location"
+                          ? candidates?.address && apartKm !== null && apartKm <= FAR_APART_KM
+                            ? "came from the buyer's own device location, which agrees with the address lookup"
+                            : "came from the buyer's own device location"
                           : pinSource === "geocoded"
-                            ? "comes from an automatic address lookup, which isn't always exact"
+                            ? candidates?.gps
+                              ? "comes from the address they typed, found by an automatic lookup"
+                              : "comes from an automatic address lookup, which isn't always exact"
                             : "is just a rough city center, the address lookup didn't find a match"
-                      }. `}
+                      }${pinSource === "geocoded" && candidates?.address?.label ? ` (matched ${candidates.address.label})` : ""}. `}
                       {pin.lat.toFixed(6)}, {pin.lng.toFixed(6)}
                     </p>
+                    {candidates?.gps && candidates.address && apartKm !== null && apartKm > FAR_APART_KM && (
+                      <div className="space-y-1.5 rounded-md border border-amber-500/40 bg-amber-50 p-2 text-xs text-[#1b2a22]">
+                        <p>
+                          The buyer&apos;s device was about {apartKm < 10 ? apartKm.toFixed(1) : Math.round(apartKm)} km from
+                          the address they typed when they ordered. Check which one is the delivery spot.
+                        </p>
+                        <div className="flex flex-wrap gap-2">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setPin({ lat: candidates.address!.lat, lng: candidates.address!.lng });
+                              setPinSource("geocoded");
+                            }}
+                          >
+                            Use the address spot
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setPin({ lat: candidates.gps!.lat, lng: candidates.gps!.lng });
+                              setPinSource("gps");
+                            }}
+                          >
+                            Use the buyer&apos;s device spot
+                          </Button>
+                        </div>
+                      </div>
+                    )}
                   </>
                 )}
               </div>

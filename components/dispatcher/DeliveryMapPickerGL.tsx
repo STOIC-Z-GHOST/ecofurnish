@@ -11,6 +11,10 @@ export interface GLPoint {
   lat: number;
   lng: number;
 }
+interface StyleLike {
+  sources?: Record<string, { type?: string } & Record<string, unknown>>;
+  [key: string]: unknown;
+}
 interface GLEvent {
   lngLat: GLPoint;
   error?: Error & { status?: number };
@@ -26,8 +30,13 @@ export interface GLMap {
   addControl(control: unknown, position?: string): unknown;
   scrollZoom: { disable(): void };
   remove(): void;
-  setStyle(style: string, options?: { diff?: boolean }): unknown;
+  setStyle(style: string, options?: { diff?: boolean; transformStyle?: (previous: unknown, next: StyleLike) => StyleLike }): unknown;
+  getStyle(): { layers?: { type: string }[] } | undefined;
+  getZoom(): number;
+  setMaxZoom(maxZoom?: number | null): unknown;
+  jumpTo(options: { zoom: number }): unknown;
   easeTo(options: Record<string, unknown>): unknown;
+  getBounds(): { contains(lngLat: [number, number]): boolean };
   getSource(id: string): unknown;
   addSource(id: string, source: Record<string, unknown>): unknown;
   setTerrain(options: { source: string; exaggeration?: number } | null): unknown;
@@ -43,8 +52,21 @@ export interface GLProvider {
   label: string;
   loadLibrary: () => Promise<GLLib>;
   streetsStyle: string;
+  /** Tried once, in place of streetsStyle, if that style cannot be loaded (for example an id the key cannot use). */
+  streetsFallbackStyle?: string;
   /** Satellite photos with road names and place labels on top. */
   satelliteStyle: string;
+  /**
+   * The closest zoom the Satellite view allows. Satellite photos are only sharp down to a point;
+   * past it the same pixels are just stretched, which looks like a blurry map. Streets is not
+   * limited, so the dispatcher can zoom in there for the last few metres. Leave out for no limit.
+   */
+  satelliteMaxZoom?: number;
+  /**
+   * Different photos for the Satellite view. The satellite style's own photo layer is swapped for
+   * these tiles; its labels and roads stay. If the style has no photo layer this does nothing.
+   */
+  satelliteImagery?: { tiles: string[]; tileSize: number; maxzoom: number; attribution: string };
   /**
    * Real elevation for the 3D view, which exists on satellite only. Leave it out and the
    * 3D button is not shown. Buildings stay flat photos: terrain is the ground, not the roofs.
@@ -83,6 +105,22 @@ function applyTerrain(map: GLMap, on: boolean, t: GLProvider["terrain"]) {
   }
 }
 
+/** Builds the transformStyle that swaps a satellite style's photo tiles, keeping everything else. */
+function swapImagery(img: NonNullable<GLProvider["satelliteImagery"]>) {
+  return (_previous: unknown, next: StyleLike): StyleLike => {
+    const sources = next.sources ?? {};
+    const photoId = Object.keys(sources).find((id) => sources[id].type === "raster");
+    if (!photoId) return next;
+    return {
+      ...next,
+      sources: {
+        ...sources,
+        [photoId]: { type: "raster", tiles: img.tiles, tileSize: img.tileSize, maxzoom: img.maxzoom, attribution: img.attribution },
+      },
+    };
+  };
+}
+
 // If the map hasn't come up this long after opening, hand over to the backup map.
 const START_TIMEOUT_MS = 12_000;
 
@@ -113,13 +151,22 @@ export function DeliveryMapPickerGL({
   const mapRef = useRef<GLMap | null>(null);
   const markerRef = useRef<GLMarker | null>(null);
   const startAt = useRef({ lat, lng });
-  // What the two toggles say. "tilt" is the 3D button, which only exists on satellite.
+  // What the two toggles say. "tilt" is the 3D button.
   const [view, setView] = useState({ satellite: false, tilt: false });
+  // Whether the street style on screen really contains 3D buildings. The 3D button on Streets only
+  // exists if it does, so it never just tilts a flat map.
+  const [hasBuildings3D, setHasBuildings3D] = useState(false);
+  // True when the satellite view is already as close as it is allowed to go.
+  const [atCap, setAtCap] = useState(false);
   const viewRef = useRef(view);
   const readyRef = useRef(false);
   // The first thing the provider complained about after the map opened, shown on
   // screen so a blank or dark map comes with a reason instead of a guess.
   const [problem, setProblem] = useState<string | null>(null);
+  // Which street style is in use: the first choice, or the fallback if that one would not load.
+  const streetsRef = useRef(provider.streetsStyle);
+  // The zoom limit currently set on the map, so it is only touched when it changes.
+  const capRef = useRef<number | null>(null);
   const styleRef = useRef(provider.streetsStyle);
   const onChangeRef = useRef(onChange);
   const onFailRef = useRef(onFail);
@@ -133,6 +180,7 @@ export function DeliveryMapPickerGL({
     let loaded = false;
     let styleLoaded = false;
     let gaveUp = false;
+    let triedFallback = false;
     let timer: number | undefined;
     let map: GLMap | undefined;
 
@@ -180,14 +228,31 @@ export function DeliveryMapPickerGL({
         map.on("style.load", () => {
           styleLoaded = true;
           const v = viewRef.current;
-          if (mapRef.current) applyTerrain(mapRef.current, v.satellite && v.tilt, provider.terrain);
+          if (!mapRef.current) return;
+          applyTerrain(mapRef.current, v.satellite && v.tilt, provider.terrain);
+          setHasBuildings3D(!!mapRef.current.getStyle()?.layers?.some((l) => l.type === "fill-extrusion"));
+        });
+        map.on("zoomend", () => {
+          const cap = viewRef.current.satellite ? provider.satelliteMaxZoom : undefined;
+          setAtCap(!!cap && !!mapRef.current && mapRef.current.getZoom() >= cap - 0.01);
         });
         // An error before the style has even loaded means the style or key was refused or
         // unreachable: nothing to draw, so hand over to the backup map. After that, a
         // problem with some tiles (a quota, a rate limit, one bad tile) is shown as a note
         // and the map stays, because abandoning a working map over one tile would be worse.
         map.on("error", (e) => {
-          if (!styleLoaded) return giveUp();
+          if (!styleLoaded) {
+            // The first street style would not load. Try the fallback once before giving up the map.
+            const fallback = provider.streetsFallbackStyle;
+            if (fallback && !triedFallback && map && styleRef.current === provider.streetsStyle) {
+              triedFallback = true;
+              streetsRef.current = fallback;
+              styleRef.current = fallback;
+              map.setStyle(fallback, { diff: false });
+              return;
+            }
+            return giveUp();
+          }
           const err = e.error;
           const status = err?.status;
           // A missing tile (404) at the edge of the coverage is normal. Anything else is worth saying.
@@ -213,15 +278,32 @@ export function DeliveryMapPickerGL({
 
   useEffect(() => {
     markerRef.current?.setLngLat([lng, lat]);
+    // A click or a drag always lands inside the view. A pin that lands outside it was moved from
+    // elsewhere (the dispatcher jumping to the buyer's device spot), so bring the map along.
+    const map = mapRef.current;
+    if (map && readyRef.current && !map.getBounds().contains([lng, lat])) {
+      map.easeTo({ center: [lng, lat], duration: 500 });
+    }
   }, [lat, lng]);
 
-  // The toggles. Satellite swaps the style; 3D (satellite only) tilts the camera over real terrain.
+  // The toggles. Satellite swaps the style. 3D tilts the camera: over the street style's own 3D
+  // buildings on Streets, or over real terrain on Satellite (when the provider has terrain).
   useEffect(() => {
     viewRef.current = view;
     const map = mapRef.current;
     if (!map || !readyRef.current) return;
-    const threeD = view.satellite && view.tilt && !!provider.terrain;
-    const wanted = view.satellite ? provider.satelliteStyle : provider.streetsStyle;
+    const threeD = view.tilt && (view.satellite ? !!provider.terrain : hasBuildings3D);
+    const wanted = view.satellite ? provider.satelliteStyle : streetsRef.current;
+    // The closest-zoom limit belongs to the satellite view only. Setting it moves the map back out
+    // if it is closer than that, and clearing it lets Streets zoom all the way in again.
+    const cap = view.satellite ? (provider.satelliteMaxZoom ?? null) : null;
+    if (cap !== capRef.current) {
+      capRef.current = cap;
+      map.setMaxZoom(cap);
+      // The zoom buttons only refresh on a zoom event. Lifting the limit does not fire one, so the +
+      // button would stay greyed out on Streets until the next scroll. A change this small cannot be seen.
+      if (cap === null) map.jumpTo({ zoom: map.getZoom() + 0.0001 });
+    }
     if (wanted !== styleRef.current) {
       styleRef.current = wanted;
       // Terrain off first. Swapping the whole style while terrain is still on makes MapLibre's
@@ -229,19 +311,27 @@ export function DeliveryMapPickerGL({
       applyTerrain(map, false, provider.terrain);
       // diff: false forces a full reload. By default the old style is patched into the new one
       // and style.load never fires, which would leave the map tilted but without its terrain.
-      map.setStyle(wanted, { diff: false }); // style.load then re-applies the terrain
+      map.setStyle(wanted, {
+        diff: false,
+        ...(view.satellite && provider.satelliteImagery ? { transformStyle: swapImagery(provider.satelliteImagery) } : {}),
+      }); // style.load then re-applies the terrain
     } else {
-      applyTerrain(map, threeD, provider.terrain);
+      applyTerrain(map, view.satellite && threeD, provider.terrain);
     }
     // Re-centre on the pin so a tilt or a style swap never leaves it off to the side.
     const at = markerRef.current?.getLngLat();
     map.easeTo({
       ...(at ? { center: at } : {}),
+      // Street buildings only rise from about zoom 15, so come in at least that close when tilting.
+      ...(threeD && !view.satellite ? { zoom: Math.max(map.getZoom(), 16) } : {}),
       pitch: threeD ? 60 : 0,
       bearing: threeD ? -17 : 0,
       duration: 600,
     });
-  }, [view, provider]);
+    setAtCap(
+      view.satellite && !!provider.satelliteMaxZoom && map.getZoom() >= provider.satelliteMaxZoom - 0.01
+    );
+  }, [view, provider, hasBuildings3D]);
 
   const on = "bg-[#1b2a22] text-white";
   const off = "bg-white text-[#1b2a22] hover:bg-neutral-100";
@@ -267,12 +357,17 @@ export function DeliveryMapPickerGL({
         </p>
       )}
       <div className="absolute right-2 top-2 z-10 flex items-center gap-1.5">
-        {/* 3D is real terrain, which only makes sense under satellite photos. */}
-        {view.satellite && provider.terrain && (
+        {/* 3D shows only where there is something real to show: the street style's own 3D buildings,
+            or terrain under satellite photos. */}
+        {(view.satellite ? !!provider.terrain : hasBuildings3D) && (
           <button
             type="button"
             aria-pressed={view.tilt}
-            title="Tilt the map over real terrain. Hills show; buildings stay flat."
+            title={
+              view.satellite
+                ? "Tilt the map over real terrain. Hills show; buildings stay flat."
+                : "Tilt the map to see the buildings in 3D."
+            }
             onClick={() => setView((v) => ({ ...v, tilt: !v.tilt }))}
             className={`${btn} rounded-md border border-black/10 shadow-sm ${view.tilt ? on : off}`}
           >
@@ -292,13 +387,18 @@ export function DeliveryMapPickerGL({
           <button
             type="button"
             aria-pressed={view.satellite}
-            onClick={() => setView((v) => ({ ...v, satellite: true }))}
+            onClick={() => setView({ satellite: true, tilt: false })}
             className={`${btn} ${view.satellite ? on : off}`}
           >
             Satellite
           </button>
         </div>
       </div>
+      {atCap && !problem && (
+        <p className="pointer-events-none absolute inset-x-2 bottom-8 z-10 mx-auto w-fit max-w-full rounded-md bg-black/60 px-2 py-1 text-center text-xs text-white">
+          Closest sharp satellite view. Switch to Streets to zoom in further.
+        </p>
+      )}
       {provider.corner}
     </div>
   );

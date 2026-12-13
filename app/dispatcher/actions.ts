@@ -7,6 +7,7 @@ import { driverApplications, deliveryAssignments, deliveryClaims, orders } from 
 import { requireDispatcher } from "@/lib/require-dispatcher";
 import { sendDriverApplicationDecisionEmail, sendDeliveryAssignedEmail, sendDriverAssignmentEmail } from "@/lib/email";
 import { geocodeAddress } from "@/lib/geocode";
+import type { PinCandidates } from "@/lib/pin-start";
 import { generateMagicToken, generateBuyerPin, driverPortalUrl } from "@/lib/delivery";
 import { applyOrderStatus, type OrderStatus } from "@/lib/orders";
 
@@ -144,29 +145,26 @@ export async function getActiveDeliveries(): Promise<ActiveDelivery[]> {
     .orderBy(desc(deliveryAssignments.createdAt));
 }
 
-// Gives the assignment dialog a starting pin — the dispatcher drags it
-// into place afterward (see the delivery-location design decision).
-// Gives the assignment dialog a starting pin — the dispatcher drags it
-// into place afterward (see the delivery-location design decision).
-// Prefers the buyer's own checkout-time geolocation (orders.customerLat/
-// customerLng) when they granted it — that's a real GPS fix, so it beats
-// text-geocoding the address every time. Falls back to geocoding the
-// address, and finally to null (Addis Ababa center) if that misses too.
-export async function geocodeOrderAddress(orderId: string) {
+// Gives the assignment dialog its starting pin candidates. The dispatcher drags the pin into
+// place afterward (see the delivery-location design decision).
+//
+// Both spots are looked up and handed back, because either can be the wrong one: the buyer's
+// device location (orders.customerLat/customerLng) is a real GPS fix but says where the buyer
+// was, not where they want the delivery, and the address lookup says where the typed address is
+// but can miss. The dialog decides which to start on (see choosePinStart in lib/pin-start.ts)
+// and lets the dispatcher jump to the other.
+export async function geocodeOrderAddress(orderId: string): Promise<PinCandidates> {
   await requireDispatcher();
   const [order] = await db.select().from(orders).where(eq(orders.id, orderId)).limit(1);
   if (!order) throw new Error("Order not found.");
 
-  if (order.customerLat && order.customerLng) {
-    return {
-      lat: parseFloat(order.customerLat),
-      lng: parseFloat(order.customerLng),
-      source: "gps" as const,
-    };
-  }
+  const gps =
+    order.customerLat && order.customerLng
+      ? { lat: parseFloat(order.customerLat), lng: parseFloat(order.customerLng) }
+      : null;
 
-  const geocoded = await geocodeAddress(order.shippingAddress, order.city);
-  return geocoded ? { ...geocoded, source: "geocoded" as const } : null;
+  const address = await geocodeAddress(order.shippingAddress, order.city);
+  return { gps, address };
 }
 
 export async function assignDriverToOrder({

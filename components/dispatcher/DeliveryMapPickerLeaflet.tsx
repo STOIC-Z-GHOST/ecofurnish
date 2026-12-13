@@ -35,6 +35,16 @@ function MeasureAgain() {
   return null;
 }
 
+// A pin moved from elsewhere (the dispatcher jumping to the buyer's device spot) can land far outside
+// the view. Clicks and drags always land inside it, so only bring the map along when it is not.
+function FollowPin({ lat, lng }: { lat: number; lng: number }) {
+  const map = useMap();
+  useEffect(() => {
+    if (!map.getBounds().contains([lat, lng])) map.panTo([lat, lng]);
+  }, [map, lat, lng]);
+  return null;
+}
+
 // The backup map (OpenStreetMap tiles through Leaflet). Used when there is no
 // Mapbox token, or when Mapbox can't start.
 export function DeliveryMapPickerLeaflet({
@@ -78,6 +88,7 @@ export function DeliveryMapPickerLeaflet({
           />
           <ClickToMove onMove={onChange} />
           <MeasureAgain />
+          <FollowPin lat={lat} lng={lng} />
         </MapContainer>
       </div>
       {tilesFailing && (
