@@ -97,6 +97,21 @@ export async function callAI(prompt: string): Promise<string | null> {
   return (await callGemini(prompt)) ?? (await callGroq(prompt));
 }
 
+// The digest numbers carry no currency symbol, so the model used to guess
+// one and wrote "$". Every money figure in the store data is in birr (the
+// store's base currency, see lib/currency.ts), so the prompts say so, and
+// toBirr() fixes the text afterwards in case the model still writes a
+// dollar sign.
+const MONEY_NOTE = `Every money amount in the data is in Ethiopian birr (ETB), the store's own currency. Write amounts with "Br" in front, with a space and thousands separators (for example Br 12,500). Never use $, USD or the word dollars.`;
+
+export function toBirr(text: string | null): string | null {
+  if (!text) return text;
+  return text
+    .replace(/(?:US)?\$\s?(?=\d)/g, "Br ")
+    .replace(/\b(\d[\d,.]*)\s?(?:USD|dollars?)\b/gi, "Br $1")
+    .replace(/\b(?:USD|dollars?)\b/gi, "birr");
+}
+
 // Optional layer: rephrases the already-computed digest numbers into a
 // short natural-language summary. Never asked to calculate anything
 // itself — every number it sees is handed to it, so it can't invent one.
@@ -109,11 +124,13 @@ export async function callAI(prompt: string): Promise<string | null> {
 export async function narrateDigest(digest: DailyDigest): Promise<string | null> {
   const prompt = `You write a short, casual daily business summary for the owner of a small furniture store, to be sent over Telegram. Use plain text with simple emoji, no markdown headers. Keep it under 120 words. Only use the numbers given below, never estimate or invent a number that isn't here.
 
+${MONEY_NOTE}
+
 Data:
 ${JSON.stringify(digest, null, 2)}
 `;
 
-  return callAI(prompt);
+  return toBirr(await callAI(prompt));
 }
 
 // Free-form chat for the Telegram bot — anything the owner asks that isn't
@@ -126,10 +143,12 @@ export async function chatReply(userMessage: string): Promise<string | null> {
 
   const prompt = `You are a helpful assistant for the owner of EcoFurnish, a small sustainable-furniture store, chatting over Telegram. Answer their message conversationally and briefly, a few sentences, plain text, no markdown headers. You only know what's in the store data below; if answering needs a number that isn't there, say plainly that you don't have that figure rather than guessing.
 
+${MONEY_NOTE}
+
 Store data:
 ${JSON.stringify(digest, null, 2)}
 
 Owner's message: "${userMessage}"`;
 
-  return callAI(prompt);
+  return toBirr(await callAI(prompt));
 }
