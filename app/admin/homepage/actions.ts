@@ -19,7 +19,7 @@ type Result = { success: true } | { success: false; error: string };
 
 const DEMO_OFF = "Saving is turned off in demo mode. Switch demo mode off on the home page to edit the real homepage.";
 const SETUP_HINT =
-  "Couldn't save. Has the site_settings table been created in the database? (Run batch-f-run-in-neon-first.sql.)";
+  "Couldn't save. Has the site_settings table been created in the database? (Run sql/neon-setup.sql.)";
 
 const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const MAX_IMAGE_BYTES = 4 * 1024 * 1024; // under Vercel's 4.5MB server-upload cap

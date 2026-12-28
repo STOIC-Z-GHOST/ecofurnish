@@ -1,20 +1,128 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { Heart, ShoppingCart, Trash2 } from "lucide-react";
+import { Check, Heart, ShoppingCart, Trash2 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { useWishlist } from "@/lib/wishlist-context";
-import { useCart } from "@/lib/cart-context";
+import { useWishlist, type WishlistItem } from "@/lib/wishlist-context";
+import { useCart, useCartRoom } from "@/lib/cart-context";
+import { useEffectiveStock } from "@/lib/use-effective-stock";
+import { getLiveStock, type LiveStock } from "@/app/actions/stock";
 import { formatPrice, type Currency } from "@/lib/currency";
 import { useSession } from "@/lib/auth-client";
 import { showCartToast } from "@/components/ui/cart-toast";
 
+/**
+ * The Add to Cart button for one wishlist row. A wishlist only keeps a saved
+ * copy of the product, so the stock comes from the shop (`liveStock`), the same
+ * number the product page shows. Until that has arrived the button waits, and
+ * it never lets the cart hold more than is in stock.
+ */
+function WishlistAddButton({
+  item,
+  live,
+  checking,
+  failed,
+}: {
+  item: WishlistItem;
+  /** Current stock, or undefined when the product is gone or not looked up yet. */
+  live: LiveStock | undefined;
+  checking: boolean;
+  failed: boolean;
+}) {
+  const { addItem } = useCart();
+  const liveStock = live?.stock;
+  const effectiveStock = useEffectiveStock(item.productId, liveStock ?? 0);
+  const { allInCart, ready } = useCartRoom(item.productId, effectiveStock);
+
+  // Stock could not be checked: send them to the product page instead of guessing.
+  if (failed) {
+    return (
+      <Button variant="outline" size="sm" render={<Link href={`/products/${item.productId}`} />} nativeButton={false}>
+        View product
+      </Button>
+    );
+  }
+
+  // Saved before the product got colors or sizes: it has to be chosen on its page.
+  if (live?.hasVariants) {
+    return (
+      <Button variant="outline" size="sm" render={<Link href={`/products/${item.productId}`} />} nativeButton={false}>
+        <ShoppingCart className="h-4 w-4" />
+        Choose options
+      </Button>
+    );
+  }
+
+  const gone = !checking && liveStock === undefined;
+  const soldOut = !checking && liveStock !== undefined && effectiveStock <= 0;
+
+  function handleAdd() {
+    if (checking || !ready || liveStock === undefined) return;
+    const added = addItem({
+      productId: item.productId,
+      name: item.name,
+      price: item.price,
+      imageUrl: item.imageUrl,
+      stock: effectiveStock,
+    });
+    if (added > 0) showCartToast({ name: item.name, imageUrl: item.imageUrl });
+    else toast.info(`All ${effectiveStock} in stock are already in your cart`);
+  }
+
+  return (
+    <Button
+      variant="outline"
+      size="sm"
+      disabled={checking || !ready || gone || soldOut || allInCart}
+      onClick={handleAdd}
+    >
+      {gone ? (
+        "No longer available"
+      ) : soldOut ? (
+        "Out of Stock"
+      ) : allInCart ? (
+        <>
+          <Check className="h-4 w-4" />
+          All in cart
+        </>
+      ) : (
+        <>
+          <ShoppingCart className="h-4 w-4" />
+          Add to Cart
+        </>
+      )}
+    </Button>
+  );
+}
+
 export default function WishlistPage() {
   const { items, removeItem } = useWishlist();
-  const { addItem } = useCart();
   const { data: session } = useSession();
   const currency = (session?.user?.preferredCurrency as Currency | undefined) || "ETB";
+
+  // Current stock of everything on the wishlist (see WishlistAddButton).
+  const [liveStock, setLiveStock] = useState<Record<string, LiveStock> | null>(null);
+  const [lookupFailed, setLookupFailed] = useState(false);
+  const idsKey = items.map((i) => i.productId).join(",");
+  useEffect(() => {
+    if (!idsKey) return;
+    let cancelled = false;
+    getLiveStock(idsKey.split(","))
+      .then((result) => {
+        if (cancelled) return;
+        setLookupFailed(false);
+        setLiveStock(result);
+      })
+      .catch(() => {
+        if (!cancelled) setLookupFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [idsKey]);
 
   if (items.length === 0) {
     return (
@@ -73,23 +181,12 @@ export default function WishlistPage() {
                   Choose options
                 </Button>
               ) : (
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  addItem({
-                    productId: item.productId,
-                    name: item.name,
-                    price: item.price,
-                    imageUrl: item.imageUrl,
-                    stock: 99, // wishlist doesn't track live stock — checkout still enforces real limits
-                  });
-                  showCartToast({ name: item.name, imageUrl: item.imageUrl });
-                }}
-              >
-                <ShoppingCart className="h-4 w-4" />
-                Add to Cart
-              </Button>
+                <WishlistAddButton
+                  item={item}
+                  live={liveStock?.[item.productId]}
+                  checking={liveStock === null && !lookupFailed}
+                  failed={lookupFailed}
+                />
               )}
 
               <Button

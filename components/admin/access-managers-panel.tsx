@@ -61,7 +61,7 @@ export function AccessManagersPanel({
       {setupNeeded ? (
         <p className="mt-4 rounded-lg border border-border/60 bg-muted/20 p-3 text-sm text-muted-foreground">
           The <code>admin_delegates</code> table isn&apos;t in the database yet. Run{" "}
-          <code>batch-c-run-in-neon-first.sql</code> in the Neon SQL editor, then reload.
+          <code>sql/neon-setup.sql</code> in the Neon SQL editor, then reload.
         </p>
       ) : (
         <>

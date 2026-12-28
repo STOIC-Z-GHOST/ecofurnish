@@ -42,7 +42,7 @@ export async function saveSiteSettings(
     return {
       success: false,
       error:
-        "Couldn't save. Has the site_settings table been created in the database? (Run batch-f-run-in-neon-first.sql.)",
+        "Couldn't save. Has the site_settings table been created in the database? (Run sql/neon-setup.sql.)",
     };
   }
 

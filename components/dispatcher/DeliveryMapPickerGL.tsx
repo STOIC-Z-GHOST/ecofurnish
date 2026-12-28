@@ -29,6 +29,8 @@ export interface GLMap {
   on(type: string, listener: (e: GLEvent) => void): unknown;
   addControl(control: unknown, position?: string): unknown;
   scrollZoom: { disable(): void };
+  getCanvasContainer(): HTMLElement;
+  unproject(point: [number, number]): GLPoint;
   remove(): void;
   setStyle(style: string, options?: { diff?: boolean; transformStyle?: (previous: unknown, next: StyleLike) => StyleLike }): unknown;
   getStyle(): { layers?: { type: string }[] } | undefined;
@@ -183,6 +185,7 @@ export function DeliveryMapPickerGL({
     let triedFallback = false;
     let timer: number | undefined;
     let map: GLMap | undefined;
+    let removeWheel: (() => void) | undefined;
 
     const giveUp = () => {
       if (cancelled || loaded || gaveUp) return;
@@ -202,8 +205,24 @@ export function DeliveryMapPickerGL({
           zoom: 14,
         });
         mapRef.current = map;
-        // Same as the backup map: the wheel scrolls the dialog, it doesn't zoom.
+        // The plain wheel scrolls the dialog, it doesn't zoom, so scrolling past the map never
+        // zooms it by accident. Zooming with two fingers on a trackpad (the browser sends that as
+        // a wheel event with Ctrl held) or with Ctrl + wheel does zoom, around the cursor. A
+        // touchscreen pinch is handled by the map itself.
         map.scrollZoom.disable();
+        const wheelBox = map.getCanvasContainer();
+        const glMap = map;
+        const onWheel = (ev: WheelEvent) => {
+          if (!ev.ctrlKey) return;
+          ev.preventDefault(); // also stops the browser zooming the whole page
+          const rect = wheelBox.getBoundingClientRect();
+          const around = glMap.unproject([ev.clientX - rect.left, ev.clientY - rect.top]);
+          const dy = ev.deltaMode === 1 ? ev.deltaY * 33 : ev.deltaY; // Firefox counts lines, not pixels
+          const step = Math.max(-1, Math.min(1, -dy * 0.01));
+          glMap.easeTo({ zoom: glMap.getZoom() + step, around, duration: 0 });
+        };
+        wheelBox.addEventListener("wheel", onWheel, { passive: false });
+        removeWheel = () => wheelBox.removeEventListener("wheel", onWheel);
         map.addControl(new lib.NavigationControl({ showCompass: false }), "top-left");
 
         const pin = document.createElement("div");
@@ -269,6 +288,7 @@ export function DeliveryMapPickerGL({
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
+      removeWheel?.();
       map?.remove();
       mapRef.current = null;
       markerRef.current = null;

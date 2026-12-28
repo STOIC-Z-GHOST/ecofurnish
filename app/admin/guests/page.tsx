@@ -49,7 +49,7 @@ export default async function AdminGuestsPage() {
       {setupNeeded ? (
         <p className="rounded-lg border border-border/60 bg-muted/20 p-4 text-sm text-muted-foreground">
           The <code>admin_guests</code> table doesn&apos;t exist in the database yet. Run{" "}
-          <code>batch-b-run-in-neon-first.sql</code> in the Neon SQL editor, then reload this page.
+          <code>sql/neon-setup.sql</code> in the Neon SQL editor, then reload this page.
         </p>
       ) : (
         <GuestAccessManager

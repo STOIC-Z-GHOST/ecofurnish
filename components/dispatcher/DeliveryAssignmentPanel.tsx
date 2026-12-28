@@ -24,7 +24,7 @@ import {
   DialogClose,
 } from "@/components/ui/dialog";
 import { formatPrice } from "@/lib/currency";
-import { driverPortalUrl } from "@/lib/delivery";
+import { driverPortalUrl } from "@/lib/driver-portal-url";
 import {
   assignDriverToOrder,
   geocodeOrderAddress,

@@ -265,7 +265,7 @@ function defaults(): SiteSettings {
 
 /**
  * The current switches. Read once per request. If the table doesn't exist
- * yet (batch-f-run-in-neon-first.sql not run) or the database hiccups, the
+ * yet (sql/neon-setup.sql not run yet) or the database hiccups, the
  * built-in defaults are used, so a missing table can never take the site down.
  */
 async function loadRealSettings(): Promise<SiteSettings> {

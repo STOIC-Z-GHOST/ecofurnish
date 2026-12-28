@@ -34,7 +34,7 @@ export default async function AdminPagesPage() {
       {setupNeeded && (
         <p className="mb-6 rounded-lg border border-border/60 bg-muted/20 p-4 text-sm text-muted-foreground">
           The page-editing tables aren&apos;t in the database yet, so edits can&apos;t be saved. Run{" "}
-          <code>batch-b-run-in-neon-first.sql</code> in the Neon SQL editor, then reload.
+          <code>sql/neon-setup.sql</code> in the Neon SQL editor, then reload.
         </p>
       )}
 

@@ -45,6 +45,30 @@ function FollowPin({ lat, lng }: { lat: number; lng: number }) {
   return null;
 }
 
+// The plain wheel scrolls the dialog and does not zoom. Two fingers on a trackpad (sent by the
+// browser as a wheel event with Ctrl held) and Ctrl + wheel zoom around the cursor, one step at
+// a time. A touchscreen pinch is handled by Leaflet itself.
+function PinchZoom() {
+  const map = useMap();
+  useEffect(() => {
+    const box = map.getContainer();
+    let last = 0;
+    const onWheel = (ev: WheelEvent) => {
+      if (!ev.ctrlKey) return;
+      ev.preventDefault(); // also stops the browser zooming the whole page
+      const now = Date.now();
+      if (now - last < 220) return; // a pinch sends many events; take one step per moment
+      last = now;
+      const rect = box.getBoundingClientRect();
+      const at = map.containerPointToLatLng([ev.clientX - rect.left, ev.clientY - rect.top]);
+      map.setZoomAround(at, map.getZoom() + (ev.deltaY < 0 ? 1 : -1));
+    };
+    box.addEventListener("wheel", onWheel, { passive: false });
+    return () => box.removeEventListener("wheel", onWheel);
+  }, [map]);
+  return null;
+}
+
 // The backup map (OpenStreetMap tiles through Leaflet). Used when there is no
 // Mapbox token, or when Mapbox can't start.
 export function DeliveryMapPickerLeaflet({
@@ -89,6 +113,7 @@ export function DeliveryMapPickerLeaflet({
           <ClickToMove onMove={onChange} />
           <MeasureAgain />
           <FollowPin lat={lat} lng={lng} />
+          <PinchZoom />
         </MapContainer>
       </div>
       {tilesFailing && (

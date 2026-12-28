@@ -14,7 +14,6 @@ export function generateBuyerPin(): string {
   return crypto.randomInt(100000, 1000000).toString();
 }
 
-export function driverPortalUrl(token: string): string {
-  const base = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-  return `${base}/driver/${token}`;
-}
+/** Lives in its own file because the dispatcher screen (a browser component)
+ * needs it, and this file imports Node's crypto, which must not reach the browser. */
+export { driverPortalUrl } from "./driver-portal-url";
