@@ -1,3 +1,8 @@
+function siteUrl() {
+  const raw = (process.env.NEXT_PUBLIC_APP_URL || "").trim().replace(/\/+$/, "");
+  return /^https?:\/\//.test(raw) ? raw : "http://localhost:3000";
+}
+
 export const siteConfig = {
   name: "EcoFurnish",
 
@@ -11,12 +16,11 @@ export const siteConfig = {
 
   tagline: "Furniture built to last generations.",
 
-  // Must match wherever the site is actually deployed — this is what
-  // metadataBase resolves the manifest link, icons, and OG/Twitter image
-  // URLs against.
-  // Update this (and NEXT_PUBLIC_APP_URL / BETTER_AUTH_URL) together if
-  // you move to a different domain later.
-  url: "https://ecofurnish.de5.net",
+  // Where the site is deployed. It comes from NEXT_PUBLIC_APP_URL, so there is
+  // one place to change when the domain changes (also update BETTER_AUTH_URL).
+  // This is what metadataBase resolves the manifest link, icons, and
+  // OG/Twitter image URLs against.
+  url: siteUrl(),
 
   links: {
     github: "",

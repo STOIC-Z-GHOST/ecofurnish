@@ -1,13 +1,13 @@
 import { Resend } from "resend";
 import { escapeHtml } from "@/lib/escape-html";
 import { unsubscribePath } from "@/lib/unsubscribe-token";
+import { FROM_ADDRESS } from "@/lib/email-sender";
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
 
-// Verified domain (Cloudflare-managed DNS). A previous domain on a free
-// shared-subdomain service (de5.net) had bounce issues, most likely from
-// inherited reputation problems common to that kind of shared domain.
-const FROM_ADDRESS = "EcoFurnish <admin@ecofurnish.abrdns.com>";
+// The sender comes from the EMAIL_FROM environment variable (see lib/email-sender.ts).
+// Use a domain whose DNS you control and have verified in Resend: free shared
+// subdomain services tend to have bounce and reputation problems.
 
 function appUrl() {
   return process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";

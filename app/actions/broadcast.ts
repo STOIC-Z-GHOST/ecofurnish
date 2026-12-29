@@ -6,9 +6,9 @@ import { db } from "@/db";
 import { newsletterSubscribers, driverApplications } from "@/db/schema";
 import { requireAdmin } from "@/lib/require-admin";
 import { unsubscribePath } from "@/lib/unsubscribe-token";
+import { FROM_ADDRESS } from "@/lib/email-sender";
 
 const resend = process.env.RESEND_API_KEY ? new Resend(process.env.RESEND_API_KEY) : null;
-const FROM_ADDRESS = "EcoFurnish <admin@ecofurnish.abrdns.com>";
 
 export type BroadcastAudience =
   | "all-customers"

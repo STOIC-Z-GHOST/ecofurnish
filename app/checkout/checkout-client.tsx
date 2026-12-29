@@ -17,7 +17,14 @@ import { createOrder, createCheckoutSession } from "@/app/actions/orders";
 import { fetchAvailableCredit } from "@/app/actions/referrals";
 import { toast } from "sonner";
 
-export default function CheckoutClient({ guestCheckout }: { guestCheckout: boolean }) {
+export default function CheckoutClient({
+  guestCheckout,
+  testMode,
+}: {
+  guestCheckout: boolean;
+  /** True while Chapa is on a test key: only then do we tell people no real money moves. */
+  testMode: boolean;
+}) {
   const { items, subtotal } = useCart();
   const { data: session, isPending } = useSession();
   const preferredCurrency = (session?.user?.preferredCurrency as Currency | undefined) || "ETB";
@@ -240,8 +247,8 @@ export default function CheckoutClient({ guestCheckout }: { guestCheckout: boole
 
           <div className="rounded-lg border border-border/60 bg-muted/20 p-4 text-sm text-muted-foreground">
             You&apos;ll complete payment on Chapa&apos;s secure checkout page next -
-            card, mobile money, or bank transfer, charged in ETB. This is
-            running in test mode, so no real money moves.
+            card, mobile money, or bank transfer, charged in ETB.
+            {testMode && " This is running in test mode, so no real money moves."}
           </div>
 
           <Button type="submit" size="lg" className="w-full" disabled={submitting}>

@@ -17,7 +17,8 @@ export interface GeocodeHit {
   label: string;
 }
 
-const USER_AGENT = "EcoFurnish/1.0 (admin@ecofurnish.abrdns.com)";
+// Nominatim's usage policy asks apps to identify themselves; we give the site's address.
+const USER_AGENT = `EcoFurnish/1.0 (${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"})`;
 
 // Roughly the built-up area of Addis Ababa (west, north, east, south), used to look for
 // informal place names such as "Mexico" or "Bole" only inside the city.

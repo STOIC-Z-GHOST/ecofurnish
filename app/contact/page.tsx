@@ -58,13 +58,15 @@ export default function ContactPage() {
 
       <div className="grid gap-10 md:grid-cols-[1fr_1.4fr]">
         <div className="space-y-6">
-          <div className="flex items-start gap-3">
-            <Mail className="mt-0.5 h-5 w-5 text-primary" />
-            <div>
-              <p className="font-medium">Email</p>
-              <p className="text-sm text-muted-foreground">admin@ecofurnish.de5.net</p>
+          {process.env.NEXT_PUBLIC_CONTACT_EMAIL && (
+            <div className="flex items-start gap-3">
+              <Mail className="mt-0.5 h-5 w-5 text-primary" />
+              <div>
+                <p className="font-medium">Email</p>
+                <p className="text-sm text-muted-foreground">{process.env.NEXT_PUBLIC_CONTACT_EMAIL}</p>
+              </div>
             </div>
-          </div>
+          )}
           <div className="flex items-start gap-3">
             <MapPin className="mt-0.5 h-5 w-5 text-primary" />
             <div>

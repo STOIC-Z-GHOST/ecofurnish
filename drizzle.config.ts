@@ -1,3 +1,4 @@
+import "dotenv/config"; // drizzle-kit does not read .env by itself
 import { defineConfig } from "drizzle-kit";
 
 export default defineConfig({

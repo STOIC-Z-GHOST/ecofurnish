@@ -16,7 +16,12 @@ import { attributeReferral } from "./referrals";
 
 // Demo account protection: the shared public demo login can't change its own
 // password/email/profile, delete itself, or trigger reset emails.
-const DEMO_EMAILS = ["demo@ecofurnish.de5.net"];
+// Set DEMO_ACCOUNT_EMAIL (comma separated if there are several) to the public demo login.
+// Leave it unset if you have no shared demo account.
+const DEMO_EMAILS = (process.env.DEMO_ACCOUNT_EMAIL ?? "")
+  .split(",")
+  .map((e) => e.trim().toLowerCase())
+  .filter(Boolean);
 const DEMO_SESSION_BLOCKED = ["/change-password", "/change-email", "/update-user", "/delete-user"];
 const DEMO_EMAIL_BLOCKED = ["/request-password-reset", "/forget-password"];
 

@@ -59,8 +59,8 @@ export default async function Home() {
   const plasticKg =
     Math.round(catalog.reduce((sum, p) => sum + Number(p.plasticWeightKg || 0), 0) * 10) / 10;
 
-  // Tells Google the site's name is "EcoFurnish" (not the shared host name
-  // "de5.net" it falls back to). Google only reads this from the home page;
+  // Tells Google the site's name is "EcoFurnish" (not the host name it would
+  // otherwise fall back to). Google only reads this from the home page;
   // keep `name` and the page title consistent. See Google's "site names"
   // docs.
   const siteNameJsonLd = JSON.stringify({

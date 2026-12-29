@@ -1,6 +1,10 @@
+import { senderEmail } from "@/lib/email-sender";
+
 export const metadata = {
   title: "Not seeing our emails?, EcoFurnish",
 };
+
+const SENDER = senderEmail();
 
 const PROVIDER_STEPS: { name: string; steps: string[] }[] = [
   {
@@ -9,7 +13,7 @@ const PROVIDER_STEPS: { name: string; steps: string[] }[] = [
       "Open the Spam folder in the left sidebar (under \"More\" if it's hidden).",
       "Find the EcoFurnish email and open it.",
       "Click \"Report not spam\" at the top of the message.",
-      "Optional: drag the sender (admin@ecofurnish.abrdns.com) into a contact group, or star the email, so Gmail learns to trust it.",
+      `Optional: drag the sender (${SENDER}) into a contact group, or star the email, so Gmail learns to trust it.`,
     ],
   },
   {
@@ -18,7 +22,7 @@ const PROVIDER_STEPS: { name: string; steps: string[] }[] = [
       "Open the Junk Email folder.",
       "Right-click the EcoFurnish email.",
       "Choose \"Not junk\" (or \"Mark as not junk\").",
-      "Optional: add admin@ecofurnish.abrdns.com to your Safe Senders list under Settings → Mail → Junk email.",
+      `Optional: add ${SENDER} to your Safe Senders list under Settings → Mail → Junk email.`,
     ],
   },
   {
@@ -46,7 +50,7 @@ export default function CheckSpamHelpPage() {
       <h1 className="text-3xl font-extrabold tracking-tight">Not seeing our emails?</h1>
       <p className="mt-2 text-sm text-muted-foreground">
         Account verification, order updates, and delivery PINs all come from{" "}
-        <span className="font-medium text-foreground">admin@ecofurnish.abrdns.com</span>, here&apos;s
+        <span className="font-medium text-foreground">{SENDER}</span>, here&apos;s
         how to find one that landed in spam, and how to stop it happening again.
       </p>
 

@@ -4,9 +4,9 @@ import { db } from "@/db";
 import { inboundEmails } from "@/db/schema";
 
 // Resend POSTs here for every email sent to the receiving domain
-// (support@, hello@, etc. @ecofurnish.abrdns.com — configured as the MX
-// record target in Resend's dashboard, separate from ecofurnish.de5.net
-// which is only the deployed site's own domain).
+// (support@, hello@, etc. on your receiving domain — configured as the MX
+// record target in Resend's dashboard; it can be a different domain from
+// the one the site itself is served on).
 //
 // The webhook body carries metadata only (from/to/subject) — the actual
 // message content needs a follow-up call to Resend's Receiving API,
